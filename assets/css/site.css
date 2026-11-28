@@ -81,6 +81,7 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.92em; }
   position: sticky;
   top: 0;
   z-index: 5;
+  background: var(--bg); /* (without color-mix(): the CMM2's browser) */
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: saturate(1.4) blur(10px);
   -webkit-backdrop-filter: saturate(1.4) blur(10px);
@@ -158,6 +159,9 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.92em; }
   position: relative;
   overflow: hidden;
   border-bottom: 1px solid var(--line);
+  /* Without gradients or ::before art (the CMM2's browser): the glow and the traces drawn into one picture, at the
+     top right as below. Browsers that read the radial-gradient line use it instead. */
+  background: var(--bg) url("../img/hero-cmm2.svg") no-repeat 100% 0;
   background:
     radial-gradient(ellipse 60% 80% at 85% 10%, var(--accent-soft), transparent 70%),
     var(--bg);
@@ -195,6 +199,14 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.92em; }
   max-width: 18ch;
 }
 .hero.compact h1 { font-size: clamp(2rem, 5vw, 2.9rem); max-width: none; }
+/* The CMM2's browser has DejaVu Sans, about a fifth wider than system-ui: the headings a size smaller there, so that
+   they break where they do elsewhere. (It skips @supports, where the sizes above are given again.) */
+.hero h1 { font-size: clamp(2rem, 5vw, 3rem); }
+.hero.compact h1 { font-size: clamp(1.8rem, 4.2vw, 2.4rem); }
+@supports (display: grid) {
+  .hero h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); }
+  .hero.compact h1 { font-size: clamp(2rem, 5vw, 2.9rem); }
+}
 .hero h1 em { font-style: normal; color: var(--accent); }
 
 .lede {
@@ -225,12 +237,25 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.92em; }
 @media (prefers-color-scheme: dark) {
   .btn.primary, .btn.primary:hover { color: #06140e; }
 }
-.btn svg { width: 18px; height: 18px; flex: none; }
+.btn svg { width: 18px; height: 18px; flex: none; display: none; }
+@supports (display: grid) { .btn svg { display: inline; } }
 
-.hero-grid { display: grid; gap: 36px; align-items: center; }
+/* Without grid (the CMM2's browser): one column, then two by flex. */
+.hero-grid { display: block; }
 @media (min-width: 1000px) {
-  .hero-grid { grid-template-columns: 1.2fr 0.8fr; gap: 48px; }
+  /* (widths rather than flex: 1.2 and 0.8, which the CMM2's browser shares out otherwise: 60% and 40% of the row
+     less the gap, as the grid's 1.2fr 0.8fr) */
+  .hero-grid { display: flex; align-items: center; gap: 48px; }
+  .hero-grid > :first-child { flex: none; width: calc(60% - 29px); }
+  .hero-grid > .terminal { flex: none; width: calc(40% - 20px); }
   .hero-grid .terminal { margin-top: 0; }
+}
+@supports (display: grid) {
+  .hero-grid { display: grid; gap: 36px; align-items: center; }
+  @media (min-width: 1000px) {
+    .hero-grid { grid-template-columns: 1.2fr 0.8fr; gap: 48px; }
+    .hero-grid > :first-child, .hero-grid > .terminal { width: auto; }
+  }
 }
 
 /* Terminal snippet in the hero */
@@ -248,9 +273,13 @@ code, kbd, pre { font-family: var(--font-mono); font-size: 0.92em; }
 }
 .terminal .bar {
   display: flex; gap: 6px; padding: 10px 12px;
-  background: rgb(255 255 255 / 0.04);
+  background: #1a2c25; /* (solid: the CMM2's browser draws see-through colours opaque) */
 }
-.terminal .bar i { width: 10px; height: 10px; border-radius: 50%; background: rgb(255 255 255 / 0.18); }
+.terminal .bar i { width: 10px; height: 10px; border-radius: 50%; background: #43524c; }
+@supports (color: rgb(0 0 0 / 0.5)) {
+  .terminal .bar { background: rgb(255 255 255 / 0.04); }
+  .terminal .bar i { background: rgb(255 255 255 / 0.18); }
+}
 .terminal pre { margin: 0; padding: 14px 18px 18px; white-space: pre-wrap; word-break: break-word; }
 .terminal .dim { color: #6fa585; }
 .terminal .hl { color: #ffd38a; }
@@ -274,10 +303,18 @@ main { flex: 1; }
 
 /* ---------- Topic cards (home) ---------- */
 
-.topics {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
-  gap: 16px;
+/* Without grid (the CMM2's browser): rows of three, two or one by flex, as auto-fill gives them. (A pixel short in
+   each width: rounded up, three widths and two gaps could come to a pixel over the row.) */
+.topics { display: flex; flex-wrap: wrap; gap: 16px; }
+.topics > * { width: 100%; }
+@media (min-width: 640px) { .topics > * { width: calc((100% - 17px) / 2); } }
+@media (min-width: 960px) { .topics > * { width: calc((100% - 33px) / 3); } }
+@supports (display: grid) {
+  .topics {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
+  }
+  .topics > * { width: auto; }
 }
 
 .topic {
@@ -296,13 +333,15 @@ main { flex: 1; }
 .topic:hover { color: var(--fg); border-color: var(--accent); box-shadow: var(--shadow); transform: translateY(-2px); }
 @media (prefers-reduced-motion: reduce) { .topic, .topic:hover { transition: none; transform: none; } }
 
+/* The icons are SVG written into the page, which the CMM2's browser does not draw: there, no empty tile. */
 .topic .icon {
   width: 44px; height: 44px;
-  display: grid; place-items: center;
+  display: none; place-items: center;
   border-radius: 10px;
   background: var(--accent-soft);
   color: var(--accent);
 }
+@supports (display: grid) { .topic .icon { display: grid; } }
 .topic .icon svg { width: 24px; height: 24px; }
 .topic h3 { margin: 4px 0 0; font-size: 1.15rem; }
 .topic p { margin: 0; color: var(--fg-muted); font-size: 0.97rem; flex: 1; }
@@ -310,28 +349,48 @@ main { flex: 1; }
 .topic:hover .go { text-decoration: underline; }
 
 /* Cards that are not links: feature and app lists */
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: 16px; }
-/* four cards: one column, then two, then four, never three and one */
-.cards.four { grid-template-columns: 1fr; }
-@media (min-width: 640px) { .cards.four { grid-template-columns: 1fr 1fr; } }
-@media (min-width: 1120px) { .cards.four { grid-template-columns: repeat(4, 1fr); } }
-/* a full-width card with its lists side by side, above two half-width cards */
-.cards.two { grid-template-columns: 1fr; }
-.card .cols { display: grid; gap: 10px 36px; }
-.card .cols > div { display: flex; flex-direction: column; gap: 10px; }
+/* Without grid (the CMM2's browser): the same rows by flex (see .topics). */
+.cards { display: flex; flex-wrap: wrap; gap: 16px; }
+.cards > * { width: 100%; }
+@media (min-width: 640px) { .cards > *, .cards.four > * { width: calc((100% - 17px) / 2); } }
+@media (min-width: 960px) { .cards > * { width: calc((100% - 33px) / 3); } }
+@media (min-width: 1120px) { .cards.four > * { width: calc((100% - 49px) / 4); } }
+.cards.two > * { width: 100%; }
+.card .cols > div + div { margin-top: 10px; }
 @media (min-width: 860px) {
-  .cards.two { grid-template-columns: 1fr 1fr; }
-  .cards.two .span { grid-column: 1 / -1; }
-  .card .cols { grid-template-columns: 1fr 1fr; }
+  .cards.two > * { width: calc((100% - 17px) / 2); }
+  .cards.two > .span { width: 100%; }
+  .card .cols { display: flex; gap: 10px 36px; }
+  .card .cols > div { flex: 1 1 0; }
+  .card .cols > div + div { margin-top: 0; }
+}
+.card .cols > div { display: flex; flex-direction: column; gap: 10px; }
+@supports (display: grid) {
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); }
+  .cards > *, .cards.four > *, .cards.two > *, .cards.two > .span { width: auto; }
+  .card .cols > div + div { margin-top: 0; }
+  /* four cards: one column, then two, then four, never three and one */
+  .cards.four { grid-template-columns: 1fr; }
+  @media (min-width: 640px) { .cards.four { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1120px) { .cards.four { grid-template-columns: repeat(4, 1fr); } }
+  /* a full-width card with its lists side by side, above two half-width cards */
+  .cards.two { grid-template-columns: 1fr; }
+  .card .cols { display: grid; gap: 10px 36px; }
+  @media (min-width: 860px) {
+    .cards.two { grid-template-columns: 1fr 1fr; }
+    .cards.two .span { grid-column: 1 / -1; }
+    .card .cols { grid-template-columns: 1fr 1fr; }
+  }
 }
 .card {
   display: flex; flex-direction: column; gap: 10px; padding: 22px;
   background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius);
 }
 .card .icon {
-  width: 44px; height: 44px; display: grid; place-items: center;
+  width: 44px; height: 44px; display: none; place-items: center;
   border-radius: 10px; background: var(--accent-soft); color: var(--accent);
 }
+@supports (display: grid) { .card .icon { display: grid; } } /* (no empty tile on the CMM2: see .topic .icon) */
 .card .icon svg { width: 24px; height: 24px; }
 .card h3 { margin: 4px 0 0; font-size: 1.15rem; }
 .card h4 { margin: 8px 0 0; font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--copper); }
@@ -348,12 +407,20 @@ main { flex: 1; }
 
 /* ---------- Project cards ---------- */
 
-.projects {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
-  gap: 20px;
+/* Without grid (the CMM2's browser): rows of two or three by flex (see .topics). */
+.projects { display: flex; flex-wrap: wrap; gap: 20px; }
+.projects > * { width: 100%; }
+@media (min-width: 720px) { .projects > * { width: calc((100% - 21px) / 2); } }
+@media (min-width: 1100px) { .projects > * { width: calc((100% - 41px) / 3); } }
+.projects.wide > * { width: 100%; }
+@supports (display: grid) {
+  .projects {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  }
+  .projects > *, .projects.wide > * { width: auto; }
+  .projects.wide { grid-template-columns: 1fr; }
 }
-.projects.wide { grid-template-columns: 1fr; }
 
 .project {
   display: flex;
@@ -372,6 +439,10 @@ main { flex: 1; }
 }
 .project .shot img { width: 100%; height: 100%; object-fit: cover; }
 .project .shot.contain img { object-fit: contain; padding: 12px; }
+/* Without aspect-ratio and object-fit (the CMM2's browser): a contained picture (a book's cover) its height in the
+   box elsewhere, centred, instead of the card's width and four times as high. */
+.project .shot.contain img { width: auto; height: 264px; margin: 0 auto; }
+@supports (display: grid) { .project .shot.contain img { width: 100%; height: 100%; margin: 0; } }
 
 .project .body { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .project h3 { margin: 0; font-size: 1.2rem; letter-spacing: -0.01em; }
@@ -407,20 +478,38 @@ main { flex: 1; }
 .meta:empty { display: none; }
 .meta .star::before { content: "\2605 "; color: var(--copper); }
 
-/* Feature (wide) project */
-.project.feature { display: grid; grid-template-columns: 1fr; }
+/* Feature (wide) project. Without grid (the CMM2's browser): a column, then the picture and the text side by side by
+   flex. */
 @media (min-width: 860px) {
-  .project.feature { grid-template-columns: 1.1fr 1fr; }
+  .project.feature { flex-direction: row; }
+  .project.feature .shot { flex: 1.1 1 0; }
+  .project.feature .body { flex: 1 1 0; }
+}
+@supports (display: grid) {
+  .project.feature { display: grid; grid-template-columns: 1fr; }
+  @media (min-width: 860px) {
+    .project.feature { grid-template-columns: 1.1fr 1fr; }
+  }
+}
+@media (min-width: 860px) {
   .project.feature .shot { aspect-ratio: auto; min-height: 100%; border-bottom: 0; border-right: 1px solid var(--line); }
 }
 .project.feature h3 { font-size: 1.45rem; }
 
 /* ---------- Gallery ---------- */
 
-.gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 12px;
+/* Without grid (the CMM2's browser): rows of two to four by flex (see .topics). */
+.gallery { display: flex; flex-wrap: wrap; gap: 12px; }
+.gallery > * { width: 100%; }
+@media (min-width: 520px) { .gallery > * { width: calc((100% - 13px) / 2); } }
+@media (min-width: 760px) { .gallery > * { width: calc((100% - 25px) / 3); } }
+@media (min-width: 1000px) { .gallery > * { width: calc((100% - 37px) / 4); } }
+@supports (display: grid) {
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  }
+  .gallery > * { width: auto; }
 }
 .gallery figure { margin: 0; background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--bg-sunk); }
@@ -429,7 +518,19 @@ main { flex: 1; }
 /* ---------- Activity list ---------- */
 
 .activity { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-raised); overflow: hidden; }
-.activity li { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 14px 18px; }
+/* Without grid (the CMM2's browser): the name, the description and the date in a flex row, or one under another. */
+.activity li { display: block; padding: 14px 18px; }
+.activity li > * { display: block; }
+@media (min-width: 720px) {
+  .activity li { display: flex; gap: 2px 16px; align-items: baseline; }
+  .activity li > a { flex: none; width: 14rem; }
+  .activity li > .desc { flex: 1 1 0; }
+}
+@supports (display: grid) {
+  .activity li { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; }
+  .activity li > * { display: inline; }
+  .activity li > a { width: auto; }
+}
 .activity li + li { border-top: 1px solid var(--line); }
 .activity a { font-weight: 600; text-decoration: none; font-family: var(--font-mono); font-size: 0.95rem; }
 .activity a:hover { text-decoration: underline; }
@@ -446,6 +547,7 @@ main { flex: 1; }
   padding: 16px 20px;
   border-radius: var(--radius);
   background: var(--copper-soft);
+  border: 1px solid #e2c2a1; /* (without color-mix(): the CMM2's browser, which is always light) */
   border: 1px solid color-mix(in srgb, var(--copper) 30%, transparent);
   color: var(--fg);
 }
@@ -457,8 +559,18 @@ main { flex: 1; }
 
 /* ---------- About ---------- */
 
-.about { display: grid; gap: 28px; align-items: start; }
-@media (min-width: 860px) { .about { grid-template-columns: 1fr 20rem; gap: 48px; } }
+/* Without grid (the CMM2's browser): a flex column, then a flex row. */
+.about { display: flex; flex-direction: column; gap: 28px; }
+@media (min-width: 860px) {
+  .about { flex-direction: row; align-items: flex-start; gap: 48px; }
+  .about > :first-child { flex: 1 1 0; }
+  .about > :last-child { flex: none; width: 20rem; }
+}
+@supports (display: grid) {
+  .about { display: grid; align-items: start; }
+  .about > :last-child { width: auto; }
+  @media (min-width: 860px) { .about { grid-template-columns: 1fr 20rem; } }
+}
 
 .facts {
   list-style: none; margin: 0; padding: 20px 22px;
@@ -474,18 +586,41 @@ main { flex: 1; }
 
 /* ---------- Specs, docs, two-column blocks ---------- */
 
-.split { display: grid; gap: 28px; align-items: start; }
+/* Without grid (the CMM2's browser): a flex column, then a flex row. */
+.split { display: flex; flex-direction: column; gap: 28px; }
+@media (min-width: 860px) {
+  .split { flex-direction: row; align-items: flex-start; gap: 48px; }
+  .split > :first-child { flex: 1.1 1 0; }
+  .split > :last-child { flex: 0.9 1 0; }
+}
+@supports (display: grid) {
+  .split { display: grid; align-items: start; }
+  @media (min-width: 860px) { .split { grid-template-columns: 1.1fr 0.9fr; } }
+}
 .split > * { min-width: 0; } /* so a code listing scrolls inside its column instead of widening it */
-@media (min-width: 860px) { .split { grid-template-columns: 1.1fr 0.9fr; gap: 48px; } }
 
+/* Without grid (the CMM2's browser): each name and its text a flex row, the names 8rem wide. */
 .spec {
-  display: grid; grid-template-columns: max-content 1fr; gap: 10px 20px; margin: 0;
+  display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 0;
   padding: 20px 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-raised);
+}
+.spec dt { width: 8rem; }
+.spec dd { width: calc(100% - 8rem - 21px); }
+@supports (display: grid) {
+  .spec { display: grid; grid-template-columns: max-content 1fr; }
+  .spec dt, .spec dd { width: auto; }
 }
 .spec dt { padding-top: 3px; }
 .spec dd { margin: 0; }
 
-.doclist { list-style: none; margin: 0; padding: 0; columns: 2 17rem; column-gap: 32px; }
+/* Without columns (the CMM2's browser): two to a row by flex, read across instead of down. */
+.doclist { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; column-gap: 32px; }
+.doclist li { width: 100%; }
+@media (min-width: 680px) { .doclist li { width: calc((100% - 33px) / 2); } }
+@supports (display: grid) {
+  .doclist { display: block; columns: 2 17rem; }
+  .doclist li { width: auto; }
+}
 .doclist li { break-inside: avoid; padding: 9px 0; border-bottom: 1px dashed var(--line); }
 .doclist a { font-weight: 600; text-decoration: none; }
 .doclist a:hover { text-decoration: underline; }
@@ -499,12 +634,22 @@ main { flex: 1; }
 
 /* ---------- Blog ---------- */
 
-.posts { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+/* Without grid (the CMM2's browser): flex, the date beside the post from 720 pixels. */
+.posts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
 .post {
-  display: grid; gap: 6px 24px; padding: 20px 22px;
+  display: flex; flex-direction: column; gap: 6px 24px; padding: 20px 22px;
   background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius);
 }
-@media (min-width: 720px) { .post { grid-template-columns: 7.5rem 1fr; } }
+@media (min-width: 720px) {
+  .post { flex-direction: row; }
+  .post > time { flex: none; width: 7.5rem; }
+  .post > :last-child { flex: 1 1 0; }
+}
+@supports (display: grid) {
+  .posts, .post { display: grid; }
+  .post > time { width: auto; }
+  @media (min-width: 720px) { .post { grid-template-columns: 7.5rem 1fr; } }
+}
 .post time { font-family: var(--font-mono); font-size: 0.8rem; color: var(--copper); white-space: nowrap; padding-top: 0.3em; }
 .post h2, .post h3 { margin: 0 0 6px; font-size: 1.2rem; line-height: 1.3; letter-spacing: -0.01em; }
 .post h2 a, .post h3 a { color: inherit; text-decoration: none; }
@@ -513,6 +658,9 @@ main { flex: 1; }
 
 .post-meta { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 18px 0 0; font-family: var(--font-mono); font-size: 0.82rem; color: var(--fg-muted); }
 .post-meta > * + *::before { content: "\00b7"; margin: 0 10px; color: var(--fg-faint); }
+/* (the CMM2's browser does not draw text given by CSS: a space instead of the dots) */
+.post-meta > * + * { margin-left: 24px; }
+@supports (display: grid) { .post-meta > * + * { margin-left: 0; } }
 
 /* ---------- Footer ---------- */
 

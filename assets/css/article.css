@@ -17,7 +17,14 @@
 .article .lead-list { padding-left: 1.2em; }
 .article .lead-list li { padding-left: 4px; }
 
-.toc { list-style: none; margin: 0; padding: 0; columns: 2 15rem; column-gap: 32px; counter-reset: toc; }
+/* Without columns (the CMM2's browser): two to a row by flex, read across instead of down. */
+.toc { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; column-gap: 32px; counter-reset: toc; }
+.toc li { width: 100%; }
+@media (min-width: 620px) { .toc li { width: calc((100% - 33px) / 2); } }
+@supports (display: grid) {
+  .toc { display: block; columns: 2 15rem; }
+  .toc li { width: auto; }
+}
 .toc li { break-inside: avoid; padding: 7px 0; border-bottom: 1px dashed var(--line); counter-increment: toc; }
 .toc li::before { content: counter(toc, decimal-leading-zero) "  "; font-family: var(--font-mono); font-size: 0.8rem; color: var(--copper); }
 .toc a { font-weight: 600; text-decoration: none; }
@@ -50,8 +57,15 @@ table.data td code { white-space: nowrap; }
 .fail { color: var(--copper); font-weight: 600; }
 .muted { color: var(--fg-faint); }
 
-.findings { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-@media (min-width: 860px) { .findings { grid-template-columns: 1fr 1fr; } }
+/* Without grid (the CMM2's browser): two to a row by flex from 860 pixels. */
+.findings { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px; }
+.findings li { width: 100%; }
+@media (min-width: 860px) { .findings li { width: calc((100% - 15px) / 2); } }
+@supports (display: grid) {
+  .findings { display: grid; }
+  .findings li { width: auto; }
+  @media (min-width: 860px) { .findings { grid-template-columns: 1fr 1fr; } }
+}
 .findings li { margin: 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-raised); }
 .findings b { display: block; margin-bottom: 4px; }
 .findings li + li { margin-top: 0; }
@@ -62,20 +76,33 @@ table.data td code { white-space: nowrap; }
 .listing figcaption {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 18px;
   font-family: var(--font-mono); font-size: 0.8rem; color: var(--code-fg);
-  border-bottom: 1px solid rgb(255 255 255 / 0.1);
+  border-bottom: 1px solid #283933; /* (solid: the CMM2's browser draws see-through colours opaque) */
 }
 .listing .file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .listing .dl, .listing .copy {
   font: inherit; font-size: 0.76rem; padding: 3px 10px; border-radius: 999px; cursor: pointer;
-  color: var(--code-fg); background: transparent; border: 1px solid rgb(255 255 255 / 0.22); text-decoration: none;
+  color: var(--code-fg); background: transparent; border: 1px solid #45534e; text-decoration: none;
 }
-.listing .dl:hover, .listing .copy:hover { background: rgb(255 255 255 / 0.1); }
+.listing .dl:hover, .listing .copy:hover { background: #283933; }
+@supports (color: rgb(0 0 0 / 0.5)) {
+  .listing figcaption { border-bottom-color: rgb(255 255 255 / 0.1); }
+  .listing .dl, .listing .copy { border-color: rgb(255 255 255 / 0.22); }
+  .listing .dl:hover, .listing .copy:hover { background: rgb(255 255 255 / 0.1); }
+}
 .article .listing pre { margin: 0; border-radius: 0; }
 .listing .c { color: #8db3a0; }
 .listing .s { color: #f2c48f; }
 .listing .k { color: #e8fff0; font-weight: 600; }
 .article .back { margin-top: 1.6em; font-weight: 600; }
 /* a grid of small pictures, each a .photo figure, with a note under them */
-.panels { display: grid; gap: 14px; align-items: start; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin: 1.4em 0 0.6em; }
+/* Without grid (the CMM2's browser): rows of two or three by flex. */
+.panels { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; margin: 1.4em 0 0.6em; }
+.panels > * { width: 100%; }
+@media (min-width: 520px) { .panels > * { width: calc((100% - 15px) / 2); } }
+@media (min-width: 760px) { .panels > * { width: calc((100% - 29px) / 3); } }
+@supports (display: grid) {
+  .panels { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .panels > * { width: auto; }
+}
 .panels .photo figcaption { font-size: 0.82rem; }
 .article .panels-note { font-size: 0.84rem; color: var(--fg-muted); margin-top: 0; }
