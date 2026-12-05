@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14">
+  <rect width="900" height="300" fill="#ffffff"/>
+  <!-- seven PIO cycles of 3.17 ns, 100 pixels each, from x = 150 -->
+  <g stroke="#d9d7cd">
+    <line x1="150" y1="40" x2="150" y2="250"/><line x1="250" y1="40" x2="250" y2="250"/>
+    <line x1="350" y1="40" x2="350" y2="250"/><line x1="450" y1="40" x2="450" y2="250"/>
+    <line x1="550" y1="40" x2="550" y2="250"/><line x1="650" y1="40" x2="650" y2="250"/>
+    <line x1="750" y1="40" x2="750" y2="250"/><line x1="850" y1="40" x2="850" y2="250"/>
+  </g>
+  <text x="20" y="34" fill="#5d5f58" font-size="12">PIO cycle</text>
+  <g fill="#5d5f58" font-size="12" text-anchor="middle">
+    <text x="200" y="34">0</text><text x="300" y="34">1</text><text x="400" y="34">2</text><text x="500" y="34">3</text>
+    <text x="600" y="34">4</text><text x="700" y="34">5</text><text x="800" y="34">6</text>
+  </g>
+
+  <!-- the card clock: high for three cycles, low for four -->
+  <text x="20" y="96" fill="#1b1c1a">CLK</text>
+  <path d="M120,110 L150,110 L150,70 L450,70 L450,110 L850,110 L850,70 L880,70" fill="none" stroke="#1f7a5c" stroke-width="2.5"/>
+  <text x="300" y="62" text-anchor="middle" fill="#145c44" font-size="12">high, 3 cycles</text>
+  <text x="650" y="128" text-anchor="middle" fill="#145c44" font-size="12">low, 4 cycles</text>
+
+  <!-- where the sample instruction can go, and which places passed -->
+  <text x="20" y="176" fill="#1b1c1a">Sample point</text>
+  <g stroke="#1f7a5c" stroke-width="2" fill="#1f7a5c">
+    <circle cx="200" cy="170" r="13"/><circle cx="300" cy="170" r="13"/><circle cx="400" cy="170" r="13"/>
+    <circle cx="500" cy="170" r="13"/><circle cx="600" cy="170" r="13"/><circle cx="700" cy="170" r="13"/>
+  </g>
+  <circle cx="800" cy="170" r="13" fill="#ffffff" stroke="#b8732e" stroke-width="2"/>
+  <line x1="791" y1="161" x2="809" y2="179" stroke="#b8732e" stroke-width="2"/>
+  <line x1="809" y1="161" x2="791" y2="179" stroke="#b8732e" stroke-width="2"/>
+  <circle cx="400" cy="170" r="20" fill="none" stroke="#1b1c1a" stroke-width="2"/>
+  <g fill="#ffffff" font-size="12" text-anchor="middle" font-weight="bold">
+    <text x="200" y="175">0</text><text x="300" y="175">1</text><text x="400" y="175">2</text>
+    <text x="500" y="175">3</text><text x="600" y="175">4</text><text x="700" y="175">5</text>
+  </g>
+  <text x="400" y="212" text-anchor="middle" fill="#1b1c1a" font-size="12">chosen: the middle</text>
+  <text x="400" y="228" text-anchor="middle" fill="#1b1c1a" font-size="12">of the run that works</text>
+  <text x="800" y="212" text-anchor="middle" fill="#b8732e" font-size="12">CRC errors</text>
+
+  <line x1="150" y1="262" x2="850" y2="262" stroke="#5d5f58"/>
+  <line x1="150" y1="256" x2="150" y2="268" stroke="#5d5f58"/><line x1="850" y1="256" x2="850" y2="268" stroke="#5d5f58"/>
+  <text x="500" y="284" text-anchor="middle" fill="#5d5f58" font-size="12">one bit time: 7 cycles of a 315 MHz clock, 22.2 ns, a 45 MHz card clock</text>
+</svg>

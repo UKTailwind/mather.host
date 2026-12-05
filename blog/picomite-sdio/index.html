@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A 4-bit SD card interface for the PicoMite, in PIO — mather.host</title>
+  <meta name="description" content="The PicoMite has always talked to its SD card over SPI. A new driver for the RP2350 builds runs the card in its native 4-bit mode from two PIO state machines: how the three PIO programs work, how the timing is found, and how much faster files are.">
+  <meta name="theme-color" content="#1f7a5c">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/article.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="mather.host home"><span class="prompt">&gt;</span><span>mather<span class="tld">.host</span></span><span class="cursor" aria-hidden="true"></span></a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/picomite/">PicoMite</a>
+        <a href="/pico-computer-3/">Pico Computer 3</a>
+        <a href="/cmm2/">CMM2</a>
+        <a href="/pcb/">PCB Designs</a>
+        <a href="/ai/">AI</a>
+        <a href="/projects/">Projects</a>
+        <a href="/blog/" aria-current="page">Blog</a>
+        <a class="ext" href="https://github.com/UKTailwind">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero compact">
+      <div class="wrap">
+        <p class="eyebrow">// cd /blog/picomite-sdio</p>
+        <h1>A 4-bit SD card interface for the PicoMite, in PIO</h1>
+        <p class="lede">The PicoMite has always talked to its SD card over SPI, one bit at a time. A new driver for the RP2350 builds runs the card in its native 4-bit mode instead, from two PIO state machines and a pair of DMA channels. This article explains how the three PIO programs work, how the driver finds its own timing, and what it does for file speed: a 1.48&nbsp;MB file that took 5.6&nbsp;seconds to read from BASIC now takes 0.29.</p>
+        <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>PicoMite V8, in the next beta</span><span>RP2350 builds</span></p>
+      </div>
+    </section>
+
+    <section class="section" id="summary">
+      <div class="wrap">
+        <div class="article">
+          <h2>In short</h2>
+          <ul class="findings">
+            <li><b>One new option.</b> <code>OPTION SDCARD SDIO CLKpin, CMDpin, D0pin</code> puts the card in 4-bit SD mode on six pins. D1 to D3 are the three GPIOs after D0; the clock and command pins can be anywhere.</li>
+            <li><b>Up to 50&nbsp;MHz on the card.</b> Files read through FatFS at up to 23.8&nbsp;MB/s and write at about 10&nbsp;MB/s, where the card sets the pace.</li>
+            <li><b>Ten to twenty times faster from BASIC.</b> On a Pico Computer&nbsp;2, <code>COPY</code> of an 8&nbsp;MB file went from 23.8&nbsp;s to 1.9&nbsp;s and an <code>INPUT$</code> read of 1.48&nbsp;MB from 5.6&nbsp;s to 0.29&nbsp;s.</li>
+            <li><b>In the next beta.</b> The driver is in every RP2350 build except the PicoMitePicoCalc, whose card wiring is fixed. Written from the SD specification, with no code from any other driver.</li>
+          </ul>
+
+          <h3>On this page</h3>
+          <ol class="toc">
+            <li><a href="#why">Why SPI is slow</a></li>
+            <li><a href="#sdmode">The same socket, a different protocol</a></li>
+            <li><a href="#design">Two state machines and a gated clock</a></li>
+            <li><a href="#cmd">The command program</a></li>
+            <li><a href="#rx">The receive program</a></li>
+            <li><a href="#tx">The transmit program</a></li>
+            <li><a href="#dma">DMA and the CRC</a></li>
+            <li><a href="#timing">Finding the sample point</a></li>
+            <li><a href="#bench">What the bench taught</a></li>
+            <li><a href="#results">Results</a></li>
+            <li><a href="#using">Using it</a></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="why">
+      <div class="wrap">
+        <div class="article">
+          <h2>Why SPI is slow</h2>
+          <p>An SD card speaks two protocols over the same contacts. SPI is the simple one: a clock, one data line in each direction and a chip select. Every microcontroller has it, which is why almost every hobby project uses it, the PicoMite included. Its cost is that a byte takes eight clocks, and the card's protocol limits the clock.</p>
+          <p>The card's own protocol, usually called SD mode or SDIO, has a command line and up to four data lines that all carry data in the same direction at once. A byte takes two clocks.</p>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col">Bus</th><th scope="col">Clock</th><th scope="col">Data lines</th><th scope="col">Raw rate</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">SPI, as the PicoMite ran it</th><td>12&nbsp;MHz</td><td>1</td><td class="num">1.5&nbsp;MB/s</td></tr>
+                <tr><th scope="row">SD mode, 4-bit, Default Speed</th><td>25&nbsp;MHz</td><td>4</td><td class="num">12.5&nbsp;MB/s</td></tr>
+                <tr class="hl"><th scope="row">SD mode, 4-bit, High Speed</th><td>50&nbsp;MHz</td><td>4</td><td class="num">25&nbsp;MB/s</td></tr>
+                <tr><th scope="row">UHS-I</th><td>up to 208&nbsp;MHz</td><td>4</td><td class="num">up to 104&nbsp;MB/s</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>High Speed is the target. The UHS modes above it need the signals switched to 1.8&nbsp;V, and the RP2350's pins run at 3.3&nbsp;V, so 25&nbsp;MB/s is the most a card will give here.</p>
+          <p>There is a second cost on boards where the card has pins of its own. The RP2350's SPI hardware can only reach certain pins, so on those boards the PicoMite drives the card's SPI by toggling the pins in software. That is slower still, and it is the arrangement the benchmarks below start from.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="sdmode">
+      <div class="wrap">
+        <div class="article">
+          <h2>The same socket, a different protocol</h2>
+          <p>The two protocols share the socket's contacts, so a board wired for 4-bit mode can also run SPI, and the wires keep their meaning:</p>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col">microSD contact</th><th scope="col">SD mode</th><th scope="col">SPI mode</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">1</th><td>D2</td><td>not used</td></tr>
+                <tr><th scope="row">2</th><td>D3</td><td>chip select</td></tr>
+                <tr><th scope="row">3</th><td>CMD</td><td>data in (MOSI)</td></tr>
+                <tr><th scope="row">5</th><td>CLK</td><td>clock</td></tr>
+                <tr><th scope="row">7</th><td>D0</td><td>data out (MISO)</td></tr>
+                <tr><th scope="row">8</th><td>D1</td><td>not used</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The card chooses its protocol once, when it receives its first command after power-up: if contact 2 is low at that moment it enters SPI mode, otherwise SD mode. There is one thing to remember about that choice.</p>
+          <div class="note">
+            <p><strong>A card that has been used in SPI mode stays in SPI mode until its power is removed.</strong> After changing a board from <code>OPTION SDCARD</code> to <code>OPTION SDCARD SDIO</code>, take the card out and put it back, or power the board off and on.</p>
+          </div>
+          <p>In SD mode everything is framed by start and stop bits and protected by checksums. A command is 48 bits on the CMD line with a 7-bit CRC, and most are answered by a 48-bit response on the same line. Data moves in 512-byte blocks: a start bit, the data four bits at a time, then a 16-bit CRC for <em>each</em> of the four lines and a stop bit. After a block is written the card answers on D0 with a three-bit verdict, then holds D0 low while it programs the flash.</p>
+          <p>The speed is negotiated by the host. The card starts at 400&nbsp;kHz, is identified and selected, is told to use four data lines, and is then asked with command 6 whether it supports High Speed. If it does, the same command switches it, and from then on the clock may go to 50&nbsp;MHz.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="design">
+      <div class="wrap">
+        <div class="article">
+          <h2>Two state machines and a gated clock</h2>
+          <p>The RP2350 has no SD card controller, but it has PIO: small programmable state machines that can shift bits in and out at the system clock rate, each instruction taking exactly one cycle. The driver takes PIO1 for itself and uses two of its state machines.</p>
+          <figure class="photo">
+            <img src="/assets/img/sdio-blocks.svg" alt="Block diagram: the driver feeds state machine 0, which drives CMD, and state machine 1, which carries D0 to D3 through two chained DMA channels to the caller's buffer and a CRC buffer. Both state machines drive CLK." width="900" height="380" loading="lazy">
+            <figcaption>State machine 0 does commands, state machine 1 does data, and both make the clock.</figcaption>
+          </figure>
+          <p>The decision that shapes everything else is the clock. The card's clock pin is the <em>side-set</em> pin of both state machines, and it moves only when one of them is working. A PIO design can run the clock continuously from one state machine and have the others synchronise to it. This one gates it instead, for three reasons:</p>
+          <ul>
+            <li><strong>Nothing can overrun.</strong> If the processor is late emptying a FIFO, the state machine stalls, the clock stops, and the card waits. An SD card does nothing without a clock edge.</li>
+            <li><strong>A read can be paused.</strong> After a read the card is left in the middle of a multiple-block read with the clock stopped. If the next read carries on from the next sector, as it does when a file is read in order, it needs no command at all: the clock simply starts again.</li>
+            <li><strong>The pin rules are simple.</strong> Because each program makes its own clock and never has to watch the clock pin, the clock and command pins can be any GPIOs. Only D0 to D3 must be four pins in a row, since <code>in pins, 4</code> takes consecutive pins.</li>
+          </ul>
+          <p>The programs are not fixed. The card clock is some whole number of system clock cycles, and the point within it where the data lines are read has to move with the CPU speed and the wiring. So the driver writes its PIO programs into the instruction memory at run time, with the delays and clock edges placed to order. The listings below show them as PIO assembler, with the values they have on a board running at 315&nbsp;MHz.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="cmd">
+      <div class="wrap">
+        <div class="article">
+          <h2>The command program</h2>
+          <p>State machine 0 sends a command and collects the response, 15 instructions in all. Each instruction is half a bit time, and the state machine's clock divider sets the rate: 400&nbsp;kHz while the card is being identified and 25&nbsp;MHz or less afterwards. Commands are a few dozen bits, so there is nothing to gain by running them faster, and at that speed the response can be sampled without any calibration.</p>
+          <figure class="listing">
+            <figcaption><span class="file">The command program (state machine 0)</span></figcaption>
+<pre><code>.side_set 1 opt                 <span class="c">; the side-set pin is CLK</span>
+.wrap_target
+    out  x, 8                   <span class="c">; response bits to read after the start bit (0 = none)</span>
+    out  y, 8                   <span class="c">; bits to send, less one</span>
+    out  null, 16
+    set  pindirs, 1   side 0    <span class="c">; drive CMD</span>
+send:
+    out  pins, 1      side 0    <span class="c">; next bit, on the falling edge</span>
+    jmp  y-- send     side 1    <span class="c">; the card takes it on the rising edge</span>
+    set  pindirs, 0   side 0    <span class="c">; let go of CMD</span>
+    jmp  !x done
+wait:
+    nop               side 1
+    jmp  pin wait     side 0    <span class="c">; CMD still high: no start bit yet</span>
+    jmp  x-- bits     side 1
+bits:
+    in   pins, 1      side 0    <span class="c">; a response bit</span>
+    jmp  x-- bits     side 1
+done:
+    push                        <span class="c">; the last bits, and "finished"</span>
+    set  pindirs, 1             <span class="c">; hold CMD high until the next command</span>
+.wrap</code></pre>
+          </figure>
+          <p>The driver writes three words to the FIFO. The first holds two counts, which the program takes into its X and Y registers. The other two are the 64 bits to send: sixteen ones followed by the 48-bit command. The sixteen ones are idle clocks, which gives the card the clocks it needs to finish whatever came before without a separate step.</p>
+          <p>After the last bit the program releases the CMD pin and clocks until the card pulls it low, which is the start bit of the response. It then shifts in the number of bits it was told to expect. Autopush sends them to the FIFO 32 at a time, and the final <code>push</code> sends the remainder. That push happens even for a command with no response, so the driver always has one thing to wait for.</p>
+          <p>Two details came from the bench rather than the specification. The last instruction drives CMD high again and it stays driven until the next command: left to its pull-up, the line picked up enough from the data lines switching beside it for the card to see commands that were never sent. And the listing shows the Default Speed form, which samples the response on the falling edge. Once the card is in High Speed mode it changes its outputs on the rising edge instead, so the driver rewrites the program with the two edges exchanged in the last five clocked instructions.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="rx">
+      <div class="wrap">
+        <div class="article">
+          <h2>The receive program</h2>
+          <p>State machine 1 reads data blocks, with no divider: one instruction is one system clock cycle. At 315&nbsp;MHz the card clock is seven cycles long, 45&nbsp;MHz, high for three and low for four.</p>
+          <figure class="listing">
+            <figcaption><span class="file">The receive program (state machine 1) at 315 MHz</span></figcaption>
+<pre><code>.side_set 1 opt
+.wrap_target
+    pull block                  <span class="c">; how many blocks, less one</span>
+    mov  y, osr
+    pull block                  <span class="c">; nibbles in a block: stays in OSR</span>
+block:
+    mov  x, osr
+wait:
+    nop               side 1 [1]    <span class="c">; rising edge</span>
+    jmp  pin idle                   <span class="c">; D0 high: no start bit yet</span>
+    jmp  x-- nibble   side 0 [3]    <span class="c">; start bit seen; falling edge</span>
+idle:
+    jmp  wait         side 0 [3]
+nibble:
+    nop               side 1 [1]    <span class="c">; rising edge</span>
+    in   pins, 4                    <span class="c">; D0-D3, two cycles after it</span>
+    jmp  x-- nibble   side 0 [3]    <span class="c">; falling edge</span>
+    jmp  y-- block                  <span class="c">; the next block</span>
+.wrap</code></pre>
+          </figure>
+          <p>Two words start it: the number of blocks and the number of nibbles in each. For a 512-byte block that is 1040 nibbles, 1024 of data and 16 of CRC. For each block the program clocks the card until D0 goes low, which is the start bit, then takes 1040 samples of the four data lines. Autopush is set to eight bits, so every two nibbles become one byte in the FIFO, already in the right order.</p>
+          <p>The loop is three instructions, and the numbers in square brackets are extra cycles of delay that bring it up to seven. The wait for the start bit uses the same three slots with the same delays, so it looks at D0 at the same point in the clock period as the data will be read.</p>
+          <p>That point is the important part. The two clock edges and the sample do not have to be in the order shown. The driver can attach the rising and falling edges to any of the three instructions and share the delay between them however it likes, which lets it put the sample any whole number of cycles after the rising edge, from none to six. The listing shows sample point 2. <a href="#timing">Finding the sample point</a> explains how it chooses.</p>
+          <p>If the FIFO fills, the <code>in</code> stalls. Because the clock is made by this same program, the card stops with it, and nothing is lost.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tx">
+      <div class="wrap">
+        <div class="article">
+          <h2>The transmit program</h2>
+          <p>Writing a block uses a different program in the same state machine, loaded when a write begins. It is three instructions.</p>
+          <figure class="listing">
+            <figcaption><span class="file">The transmit program (state machine 1) at 315 MHz</span></figcaption>
+<pre><code>.side_set 1 opt
+.wrap_target
+    out  pins, 4                    <span class="c">; the next nibble, 2 cycles after the rising edge</span>
+    nop               side 0 [3]    <span class="c">; falling edge</span>
+    nop               side 1 [1]    <span class="c">; rising edge: the card takes the nibble</span>
+.wrap</code></pre>
+          </figure>
+          <p>It sends whatever is in the FIFO, a byte at a time with autopull, and stalls when the FIFO is empty. The driver feeds it the whole block as a stream of bytes: a few idle nibbles and the start nibble, the 512 data bytes by DMA straight from the caller's buffer, then the eight CRC bytes and the stop nibble.</p>
+          <p>The natural place to change the data is on the falling clock edge, half a period before the card reads it. This program changes it shortly after the <em>rising</em> edge instead, at least 4&nbsp;ns later, which covers the card's 2&nbsp;ns hold time. The reason is in <a href="#bench">What the bench taught</a>.</p>
+          <p>When the block has gone the driver stops the state machine and finishes by hand. The card's verdict is five bits on D0 followed by a busy period that can last milliseconds, so there is no need for speed. The driver makes each clock edge by writing a single instruction, a <code>nop</code> with a side-set, to the stopped state machine's instruction register, and reads D0 as an ordinary input in between.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="dma">
+      <div class="wrap">
+        <div class="article">
+          <h2>DMA and the CRC</h2>
+          <p>At 50&nbsp;MHz a byte arrives every 40&nbsp;ns, so the processor cannot fetch them itself. Two DMA channels do it, chained to each other. The first moves the 512 data bytes of a block from the FIFO to the caller's buffer. When it finishes it starts the second, which moves the eight CRC bytes to a small side buffer and then starts the first again for the next block. Up to 32 blocks arrive this way without the processor touching them.</p>
+          <p>The transfers are a byte wide. That lets the data go straight into the buffer FatFS supplied, whatever its alignment, with no copy and no byte swapping.</p>
+          <p>While the next block is arriving, the processor checks the one that has just finished. In 4-bit mode each of the four data lines carries its own CRC-16, so the check is of four interleaved bit streams. The driver computes all four at once. The state is 64 bits, sixteen nibbles, each nibble holding one bit of each line's CRC, and each step takes in 32 bits of data:</p>
+          <figure class="listing">
+            <figcaption><span class="file">The four-line CRC, from SDIO.c</span></figcaption>
+<pre><code>static uint64_t crc16x4(const uint8_t *p, uint len)
+{
+    uint32_t hi = 0, lo = 0;
+    const uint8_t *e = p + len;
+    while (p &lt; e)
+    {
+        uint32_t w;
+        memcpy(&amp;w, p, 4);
+        p += 4;
+        uint32_t x = hi ^ __builtin_bswap32(w);
+        x ^= x &gt;&gt; 16;
+        hi = lo ^ (x &lt;&lt; 16) ^ (x &gt;&gt; 12);
+        lo = (x &lt;&lt; 20) ^ x;
+    }
+    return ((uint64_t)hi &lt;&lt; 32) | lo;
+}</code></pre>
+          </figure>
+          <p>This is the well-known table-free update for CRC-CCITT, which handles a byte with a few shifts and exclusive-ORs, with every shift made four times as long. The result is the sixteen CRC nibbles in the order the card sends them, so checking a block is one 64-bit comparison. It takes a few microseconds a block, less than the block takes to arrive, and it is the one routine the driver keeps in RAM.</p>
+          <p>The check is never skipped. It is the only way the driver has of knowing that its timing is right.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="timing">
+      <div class="wrap">
+        <div class="article">
+          <h2>Finding the sample point</h2>
+          <p>In High Speed mode a card changes its data lines up to 14&nbsp;ns after a rising clock edge and holds them for only 2.5&nbsp;ns after the next. At 50&nbsp;MHz that can leave a window of 8.5&nbsp;ns in which the data is right, and where that window falls depends on the card, the wiring and the delays inside the RP2350. A PIO state machine can only sample on a system clock cycle. At 315&nbsp;MHz those are 3.2&nbsp;ns apart, and at 150&nbsp;MHz 6.7&nbsp;ns.</p>
+          <p>So the driver does not calculate the sample point. It measures it, every time a card is mounted:</p>
+          <ol>
+            <li>For each possible sample point it reads the card's 64-byte status three times, then 32 sectors from the start of the FAT, where there is real data. A point passes only if every CRC is right.</li>
+            <li>It looks for the longest run of neighbouring points that passed, and uses the middle of it.</li>
+            <li>It wants at least three in a row, so that the one it uses has a full cycle of margin on each side. If there are fewer, it makes the card clock one cycle longer and tries again. A card in High Speed mode works at any clock up to 50&nbsp;MHz, so slowing down needs no conversation with the card.</li>
+          </ol>
+          <figure class="photo">
+            <img src="/assets/img/sdio-sample.svg" alt="A card clock seven PIO cycles long, high for three and low for four, with the seven possible sample points marked beneath it. Points 0 to 5 passed, point 6 gave CRC errors, and point 2 is the one chosen." width="900" height="300" loading="lazy">
+            <figcaption>What the driver found on a Pico Computer&nbsp;2 at 315&nbsp;MHz: six of the seven sample points read the card correctly, and it settled on the third.</figcaption>
+          </figure>
+          <p>The same thing at other CPU speeds, on a board with a second card socket wired to GP0 to GP5:</p>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col">CPU speed</th><th scope="col">Card clock</th><th scope="col">Sample points that passed</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">150&nbsp;MHz</th><td>37.5&nbsp;MHz</td><td>3 of 4</td></tr>
+                <tr><th scope="row">200&nbsp;MHz</th><td>50&nbsp;MHz</td><td>3 of 4</td></tr>
+                <tr><th scope="row">252&nbsp;MHz</th><td>42&nbsp;MHz</td><td>5 of 6</td></tr>
+                <tr><th scope="row">300&nbsp;MHz</th><td>50&nbsp;MHz</td><td>5 of 6</td></tr>
+                <tr><th scope="row">315&nbsp;MHz</th><td>45&nbsp;MHz</td><td>6 of 7</td></tr>
+                <tr><th scope="row">378&nbsp;MHz</th><td>47.25&nbsp;MHz</td><td>7 of 8</td></tr>
+                <tr><th scope="row">400&nbsp;MHz</th><td>50&nbsp;MHz</td><td>6 of 8</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The card clock is the system clock divided by a whole number, and the driver uses the fastest that does not exceed 50&nbsp;MHz. CPU speeds that are a multiple of 50&nbsp;MHz therefore give the card its full 50&nbsp;MHz.</p>
+          <p>The driver keeps watching after the mount. A read or write that fails its CRC is tried again. If the second attempt fails too, or a third error turns up, the driver slows the card clock by one cycle and calibrates again on the sectors that failed.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="bench">
+      <div class="wrap">
+        <div class="article">
+          <h2>What the bench taught</h2>
+          <p>The driver was brought up on a card socket joined to the board by patch wires, with long leads for power and ground. That turned out to be a useful worst case, because it found four things the specification does not warn about.</p>
+          <ul>
+            <li><strong>In Default Speed mode, blocks came up a nibble short.</strong> It happened wherever all four data lines went from 0 to 1 together. Reading the same block with one data line was perfect. A Default Speed card changes its outputs just after the falling clock edge, and the likely cause is four outputs switching at once into long wires and moving the card's ground enough for it to see a clock edge that was never sent. The driver now reaches High Speed mode, where the card changes its outputs while the clock is high, without relying on a Default Speed read.</li>
+            <li><strong>The idle command line needed driving</strong>, as described under the command program.</li>
+            <li><strong>Long writes were refused</strong> until the transmit program was changed to switch its data just after the rising edge. With the data changing at the falling edge, our four outputs did to the card what its four had done to itself.</li>
+            <li><strong>Gentle outputs are better than strong ones.</strong> With the pins at 8&nbsp;mA and fast edges the rig gave a CRC error about every 2.5&nbsp;MB at 50&nbsp;MHz. At 4&nbsp;mA with slow edges the driver settled at 40&nbsp;MHz and there were none in 100&nbsp;MB. The driver uses 4&nbsp;mA.</li>
+          </ul>
+          <div class="note">
+            <p><strong>CRC errors are a warning, not a cost of doing business.</strong> On that first rig, a few times in about a gigabyte of reading, the card returned wrong data with a correct CRC. After each ordinary CRC error it also ignored commands for a few milliseconds. The card itself was being upset, and no host can detect what a card sends wrongly but checksums correctly. That is why the driver slows down when errors appear and does not simply retry forever.</p>
+          </div>
+          <p>With the power and ground leads replaced by short ones, the same rig ran at 50&nbsp;MHz without a single CRC error at either drive strength: 60&nbsp;MB written and verified, and 360&nbsp;MB read and verified. On a board, that means an unbroken ground under the six signals and the decoupling capacitors right at the socket.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="results">
+      <div class="wrap">
+        <div class="article">
+          <h2>Results</h2>
+          <p>The measurements were made on a Pico Computer&nbsp;2 running the HDMIUSB firmware at 640x480, which sets the CPU to 315&nbsp;MHz, with a 32&nbsp;GB card. One BASIC program was run three times: on the released V8.00.00b6 with the card in the board's own socket, which is software-driven SPI; on the new firmware with the card in the same socket; and on the new firmware with the card in a second socket wired for 4-bit mode on GP0 to GP5.</p>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col">Test</th><th scope="col">V8.00.00b6, SPI</th><th scope="col">New firmware, SPI</th><th scope="col">New firmware, 4-bit</th><th scope="col">Overall</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Read 1.48&nbsp;MB with <code>INPUT$(255, #1)</code></th><td class="num">5.62&nbsp;s</td><td class="num">1.97&nbsp;s</td><td class="num">0.29&nbsp;s</td><td class="num">19x</td></tr>
+                <tr><th scope="row">Read back 1&nbsp;MB with <code>INPUT$</code></th><td class="num">3.98&nbsp;s</td><td class="num">1.37&nbsp;s</td><td class="num">0.20&nbsp;s</td><td class="num">20x</td></tr>
+                <tr><th scope="row"><code>COPY</code> an 8&nbsp;MB file, card to card</th><td class="num">23.8&nbsp;s</td><td class="num">11.5&nbsp;s</td><td class="num">1.9&nbsp;s</td><td class="num">12x</td></tr>
+                <tr><th scope="row"><code>COPY</code> a 1.48&nbsp;MB file, card to card</th><td class="num">4.21&nbsp;s</td><td class="num">2.15&nbsp;s</td><td class="num">0.41&nbsp;s</td><td class="num">10x</td></tr>
+                <tr><th scope="row">Read a 70&nbsp;KB program with <code>LINE INPUT</code></th><td class="num">0.37&nbsp;s</td><td class="num">0.23&nbsp;s</td><td class="num">0.14&nbsp;s</td><td class="num">2.6x</td></tr>
+                <tr><th scope="row">200 <code>SEEK</code>s and reads across 8&nbsp;MB</th><td class="num">0.40&nbsp;s</td><td class="num">0.28&nbsp;s</td><td class="num">0.15&nbsp;s</td><td class="num">2.7x</td></tr>
+                <tr><th scope="row">Walk a directory of 126 entries with <code>DIR$</code></th><td class="num">10.9&nbsp;ms</td><td class="num">11.0&nbsp;ms</td><td class="num">4.0&nbsp;ms</td><td class="num">2.7x</td></tr>
+                <tr><th scope="row">Write 1&nbsp;MB with <code>PRINT #1</code></th><td class="num">3.1&nbsp;s</td><td class="num">3.0&nbsp;s</td><td class="num">2.5&nbsp;s</td><td class="num">1.2x</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note">The card clock in the last column was 45&nbsp;MHz, with HDMI video running throughout. The driver counted no CRC errors, timeouts or retries.</p>
+          <p>The middle column is there because not all of the gain is the bus. Once the card could deliver a megabyte in a twentieth of a second, the time was plainly going somewhere else, and three changes to the file layer followed. They help a card on SPI too:</p>
+          <ul>
+            <li><strong>Reading a character no longer checks the card.</strong> Every character read used to call the routine that makes sure the card is mounted, which was most of the cost of reading it. It is now called only when the file's 512-byte buffer needs filling.</li>
+            <li><strong><code>INPUT$</code> copies in bulk.</strong> It takes whatever is waiting in the buffer in one piece instead of asking for it a character at a time.</li>
+            <li><strong><code>COPY</code> uses a 32&nbsp;KB buffer</strong> when there is memory for one, where it used 1&nbsp;KB. A card moves many sectors in one command far faster than two at a time.</li>
+          </ul>
+          <p>What is left in the read tests is mostly the BASIC interpreter. The <code>INPUT$</code> loop runs 5,800 times to read the 1.48&nbsp;MB file, and that is now where the 0.29 seconds go. Writing with <code>PRINT #</code> has hardly moved, because its time is in the character-by-character write path, which has not had the same attention yet.</p>
+          <p>Underneath BASIC, the driver itself was measured by reading and writing files through FatFS 64&nbsp;KB at a time, on the second socket with a build that has no video:</p>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col">CPU speed</th><th scope="col">Card clock</th><th scope="col">File read</th><th scope="col">File write</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">150&nbsp;MHz</th><td>37.5&nbsp;MHz</td><td class="num">17.6&nbsp;MB/s</td><td class="num">7.9&nbsp;MB/s</td></tr>
+                <tr class="hl"><th scope="row">200&nbsp;MHz</th><td>50&nbsp;MHz</td><td class="num">23.8&nbsp;MB/s</td><td class="num">10.6&nbsp;MB/s</td></tr>
+                <tr><th scope="row">252&nbsp;MHz</th><td>42&nbsp;MHz</td><td class="num">19.7&nbsp;MB/s</td><td class="num">9.0&nbsp;MB/s</td></tr>
+                <tr><th scope="row">300&nbsp;MHz</th><td>50&nbsp;MHz</td><td class="num">23.4&nbsp;MB/s</td><td class="num">9.9&nbsp;MB/s</td></tr>
+                <tr><th scope="row">378&nbsp;MHz</th><td>47.25&nbsp;MHz</td><td class="num">22.2&nbsp;MB/s</td><td class="num">9.2&nbsp;MB/s</td></tr>
+                <tr><th scope="row">400&nbsp;MHz</th><td>50&nbsp;MHz</td><td class="num">23.5&nbsp;MB/s</td><td class="num">10.2&nbsp;MB/s</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Reads run at about 95% of what the bus can carry at each clock. Writes are limited by the card, which has to program its flash.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="using">
+      <div class="wrap">
+        <div class="article">
+          <h2>Using it</h2>
+          <p>The driver will be in the next PicoMite V8 beta, in every RP2350 build except the PicoMitePicoCalc. It needs a card socket with all six signals connected, which many SPI-only breakout boards do not have.</p>
+<pre><code>OPTION SDCARD SDIO GP4, GP5, GP0</code></pre>
+          <p>The three pins are the clock, the command line and D0. That example puts D0 to D3 on GP0 to GP3. The option is saved, and the board restarts.</p>
+          <ul>
+            <li><strong>Pins.</strong> D0, D1, D2 and D3 must be four GPIOs in a row, lowest first. The clock and command pins can be anywhere. All six must be within one of the PIO's two ranges, GP0 to GP31 or GP16 to GP47, and a set that has pins below GP16 and above GP31 is refused. Both ranges have been run on the test board: GP0 to GP5, and GP37 to GP42 with the same results. <code>LIST PINS</code> shows the six as SDIO D0 to D3, SDIO CMD and SDIO CLK.</li>
+            <li><strong>Pull-ups.</strong> 10&nbsp;k&#8486; to 3.3&nbsp;V on the command line and each data line (the specification allows up to 100&nbsp;k&#8486;). None on the clock, where a 22 to 33&nbsp;&#8486; resistor in series at the RP2350's end is worth having.</li>
+            <li><strong>Power.</strong> 100&nbsp;nF and about 10&nbsp;&#181;F directly across the socket's supply pins, and a short, solid ground. This matters more than anything else on the list.</li>
+            <li><strong>PIO1</strong> belongs to the card while the option is set, so it is not available to <code>PIO</code> programs, and the VGA222 display types, which use it, cannot be selected.</li>
+            <li><strong>CPU speed.</strong> Any speed works. 200, 300 and 400&nbsp;MHz give the card exactly 50&nbsp;MHz.</li>
+            <li><strong>Going back.</strong> <code>OPTION SDCARD DISABLE</code>, then the usual <code>OPTION SDCARD</code> for SPI. The wiring is a superset of SPI's, so the same socket does both. Take the card out and put it back whenever the option changes.</li>
+          </ul>
+          <p>Everything else is unchanged. The card is still drive B:, and every file command works as it did, only sooner.</p>
+          <p class="back"><a href="/blog/">← All articles</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Peter Mather · mather.host</span>
+      <nav aria-label="Footer">
+        <a href="https://github.com/UKTailwind">GitHub</a>
+        <a href="https://github.com/UKTailwind/mather.host">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js" defer></script>
+</body>
+</html>
