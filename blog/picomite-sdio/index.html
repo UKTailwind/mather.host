@@ -378,6 +378,7 @@ nibble:
             <li><strong>Power.</strong> 100&nbsp;nF and about 10&nbsp;&#181;F directly across the socket's supply pins, and a short, solid ground. This matters more than anything else on the list.</li>
             <li><strong>PIO1</strong> belongs to the card while the option is set, so it is not available to <code>PIO</code> programs, and the VGA222 display types, which use it, cannot be selected.</li>
             <li><strong>CPU speed.</strong> Any speed works. 200, 300 and 400&nbsp;MHz give the card exactly 50&nbsp;MHz.</li>
+            <li><strong>Cards.</strong> Tried with a 32&nbsp;GB card, a 4&nbsp;GB card and an older 1&nbsp;GB card of the standard-capacity kind, which is addressed differently; all three ran at High Speed without an error. MMC cards are not supported in this mode.</li>
             <li><strong>Going back.</strong> <code>OPTION SDCARD DISABLE</code>, then the usual <code>OPTION SDCARD</code> for SPI. The wiring is a superset of SPI's, so the same socket does both. Take the card out and put it back whenever the option changes.</li>
           </ul>
           <p>Everything else is unchanged. The card is still drive B:, and every file command works as it did, only sooner.</p>
