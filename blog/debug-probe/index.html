@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A debug probe from a spare Pico, and loading firmware with it — mather.host</title>
+  <meta name="description" content="How to turn a spare Raspberry Pi Pico into a debug probe with Raspberry Pi's debugprobe firmware, wire its three pins to an RP2040 or RP2350 board, and load a PicoMite release with OpenOCD. With a script that turns a .uf2 file into an image the probe can program, for releases that have no .bin file.">
+  <meta name="theme-color" content="#1f7a5c">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/article.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="mather.host home"><span class="prompt">&gt;</span><span>mather<span class="tld">.host</span></span><span class="cursor" aria-hidden="true"></span></a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/picomite/">PicoMite</a>
+        <a href="/pico-computer-3/">Pico Computer 3</a>
+        <a href="/cmm2/">CMM2</a>
+        <a href="/pcb/">PCB Designs</a>
+        <a href="/ai/">AI</a>
+        <a href="/projects/">Projects</a>
+        <a href="/blog/" aria-current="page">Blog</a>
+        <a class="ext" href="https://github.com/UKTailwind">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero compact">
+      <div class="wrap">
+        <p class="eyebrow">// cd /blog/debug-probe</p>
+        <h1>A debug probe from a spare Pico, and loading firmware with it</h1>
+        <p class="lede">The usual way to load firmware into a Raspberry Pi Pico is to hold the BOOTSEL button, plug in the USB lead and copy a <code>.uf2</code> file to the drive that appears. A debug probe does the same job down three wires, with the board left where it is and whatever its firmware is doing. A spare Pico makes the probe. This article covers where the probe's firmware comes from, the three connections, the software for the PC, and loading a PicoMite release with it.</p>
+        <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>Any RP2040 or RP2350 board</span><span>Windows, Linux and macOS</span></p>
+      </div>
+    </section>
+
+    <section class="section" id="summary">
+      <div class="wrap">
+        <div class="article">
+          <h2>In short</h2>
+          <ul class="findings">
+            <li><b>The probe is an ordinary Pico.</b> Raspberry Pi publishes the firmware, <em>debugprobe</em>, free and with its source. One file, <code>debugprobe_on_pico.uf2</code>, loaded once in the usual BOOTSEL way.</li>
+            <li><b>Three wires.</b> The probe's GP2 to the board's SWCLK, GP3 to SWDIO, and ground to ground. The board keeps its own power.</li>
+            <li><b>OpenOCD does the work on the PC.</b> Raspberry Pi's build of it, a zip file with nothing to install, knows both the RP2040 and the RP2350.</li>
+            <li><b>One command loads a release.</b> From V8.00.00b7 every PicoMite build is released as a <code>.bin</code> file as well as a <code>.uf2</code>, and the probe takes the <code>.bin</code> as it is: it erases, programs, checks and restarts the board in about fifteen seconds. For older releases a small script here makes the same file from the <code>.uf2</code>.</li>
+          </ul>
+
+          <h3>On this page</h3>
+          <ol class="toc">
+            <li><a href="#why">Why use a probe</a></li>
+            <li><a href="#firmware">Making the probe</a></li>
+            <li><a href="#wiring">The three wires</a></li>
+            <li><a href="#openocd">OpenOCD on the PC</a></li>
+            <li><a href="#flash">Loading a release</a></li>
+            <li><a href="#uf2">Starting from a .uf2 file</a></li>
+            <li><a href="#console">The probe's serial port</a></li>
+            <li><a href="#trouble">If it doesn't work</a></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="why">
+      <div class="wrap">
+        <div class="article">
+          <h2>Why use a probe</h2>
+          <p>Every RP2040 and RP2350 has a two-wire debug port called SWD, <em>serial wire debug</em>: a clock, SWCLK, and one data line, SWDIO. It is part of the processor and not of the firmware, so it answers whatever the program is doing, and through it a PC can stop the processor, read and write its memory and program its flash. A debug probe is the adapter between the PC's USB and those two wires.</p>
+          <p>BOOTSEL and a <code>.uf2</code> file are fine for an occasional update. The probe earns its place when:</p>
+          <ul>
+            <li><strong>The board is awkward to reach.</strong> It is in a case, or the BOOTSEL button is under a display, or the USB lead would have to be pulled out of a hub at the back of the bench.</li>
+            <li><strong>The USB socket is doing something else.</strong> On the PicoMite builds that take a USB keyboard, the board's USB socket is a host port with a keyboard or hub in it.</li>
+            <li><strong>Firmware is loaded often.</strong> Anyone building the firmware, or trying each beta, loads it many times. With a probe that is one command, which a script or a build can run.</li>
+            <li><strong>The firmware has stopped.</strong> A program that has hung, or a build that never starts, can't be asked to restart into its loader. The probe doesn't ask.</li>
+          </ul>
+          <p>The same probe also carries a serial port, and it is what a debugger such as GDB uses to set breakpoints and step through C code. This article stays with loading firmware.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="firmware">
+      <div class="wrap">
+        <div class="article">
+          <h2>Making the probe</h2>
+          <p>The firmware is Raspberry Pi's own, called <strong>debugprobe</strong> (older articles call it picoprobe). It is open source under the MIT licence, and the source and the ready-built files are on GitHub:</p>
+          <ul>
+            <li>Source: <a href="https://github.com/raspberrypi/debugprobe">github.com/<wbr>raspberrypi/<wbr>debugprobe</a></li>
+            <li>Ready-built files: <a href="https://github.com/raspberrypi/debugprobe/releases">github.com/<wbr>raspberrypi/<wbr>debugprobe/<wbr>releases</a> (version 2.3.1 as this is written)</li>
+          </ul>
+          <p>Each release has three <code>.uf2</code> files, and the right one depends on what the probe is made from:</p>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col">File</th><th scope="col">For</th></tr></thead>
+              <tbody>
+                <tr class="hl"><th scope="row">debugprobe_on_pico.uf2</th><td>A Raspberry Pi Pico (RP2040) used as the probe</td></tr>
+                <tr><th scope="row">debugprobe_on_pico2.uf2</th><td>A Pico&nbsp;2 (RP2350) used as the probe</td></tr>
+                <tr><th scope="row">debugprobe.uf2</th><td>Raspberry Pi's own Debug Probe, the small boxed product. It uses different pins: not for a Pico</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Loading it is the ordinary procedure, done once:</p>
+          <ol>
+            <li>Hold the BOOTSEL button on the spare Pico and plug it into the PC. A drive called RPI-RP2 appears.</li>
+            <li>Copy <code>debugprobe_on_pico.uf2</code> to that drive.</li>
+            <li>The drive disappears and the Pico restarts as a probe, with its LED lit. It stays a probe until other firmware is loaded into it.</li>
+          </ol>
+          <p>Windows 10 and 11 need no driver. The PC now sees two things: a debug adapter of the standard kind called CMSIS-DAP, which is what OpenOCD looks for, and a serial port (a new COM port on Windows). The chip in the probe doesn't limit what it can program: a probe made from an RP2040 Pico programs RP2350 boards as well.</p>
+          <p>Raspberry Pi also sells a ready-made <a href="https://www.raspberrypi.com/products/debug-probe/">Debug Probe</a> with leads, which runs the same firmware. Everything below applies to it too. On its lead for the socket marked D, orange is SWCLK, black is ground and yellow is SWDIO.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="wiring">
+      <div class="wrap">
+        <div class="article">
+          <h2>The three wires</h2>
+          <figure class="photo">
+            <img src="/assets/img/debug-probe-wiring.svg" alt="Wiring diagram. On the probe Pico, pin 3 (ground) goes to GND, pin 4 (GP2) goes to SWCLK and pin 5 (GP3) goes to SWDIO on the debug pads of the board to be programmed." width="900" height="450" loading="lazy">
+            <figcaption>Three wires from the probe's pins 3, 4 and 5 to the debug pads of the board being programmed.</figcaption>
+          </figure>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col">Probe Pico</th><th scope="col">Pin</th><th scope="col">Board being programmed</th><th scope="col">What it is</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">GP2</th><td>4</td><td>SWCLK</td><td>The clock, driven by the probe</td></tr>
+                <tr><th scope="row">GP3</th><td>5</td><td>SWDIO</td><td>The data, in both directions</td></tr>
+                <tr><th scope="row">GND</th><td>3</td><td>GND</td><td>Ground, shared by the two boards</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>On the probe the three pins are next to each other: pins 3, 4 and 5, counting down the left-hand side with the USB socket at the top.</p>
+          <p>On the board being programmed, look for SWCLK, SWDIO (some boards say SWD) and GND:</p>
+          <ul>
+            <li><strong>A Pico or Pico&nbsp;2</strong> has three holes marked DEBUG on the short edge opposite the USB socket. Seen from the top with the USB socket uppermost they are SWCLK, GND and SWDIO from left to right. A Pico&nbsp;H has a small three-pin socket there instead.</li>
+            <li><strong>A Pico&nbsp;W</strong> has the same three holes in the middle of the board instead of on its edge.</li>
+            <li><strong>Other boards</strong> built round the RP2040 or RP2350 usually bring the same three signals to a header or to pads with those names.</li>
+          </ul>
+          <p>A few points about the connection:</p>
+          <ul>
+            <li><strong>Power.</strong> The board being programmed is powered as it normally is, and must be on. The probe doesn't power it. The ground wire is not optional: without it the two signals have nothing to be measured against.</li>
+            <li><strong>Length.</strong> Jumper leads of 10 to 20&nbsp;cm are fine at the speed used below. Longer or untidy wiring still works at a lower speed.</li>
+            <li><strong>Leaving it connected.</strong> The probe can stay wired to the board, which runs as usual with it attached.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="openocd">
+      <div class="wrap">
+        <div class="article">
+          <h2>OpenOCD on the PC</h2>
+          <p>The program that drives the probe is <strong>OpenOCD</strong>, the Open On-Chip Debugger. Use Raspberry Pi's build of it. The standard 0.12.0 release was made before the RP2350 existed and doesn't know that chip.</p>
+          <ul>
+            <li>Ready-built: <a href="https://github.com/raspberrypi/pico-sdk-tools/releases">github.com/<wbr>raspberrypi/<wbr>pico-sdk-tools/<wbr>releases</a>. The file for Windows is <code>openocd-0.12.0+dev-x64-win.zip</code>, and there are files for macOS and for Linux on PCs and on Arm.</li>
+            <li>Source: <a href="https://github.com/raspberrypi/openocd">github.com/<wbr>raspberrypi/<wbr>openocd</a></li>
+          </ul>
+          <p>There is nothing to install. Unzip the file into a folder of its own. It holds <code>openocd.exe</code>, two libraries it needs and a <code>scripts</code> folder, which has the descriptions of the probe and of the two chips. Anyone who has set up the Raspberry Pi Pico extension for Visual Studio Code already has the same build, in the <code>.pico-sdk</code> folder of their home folder.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="flash">
+      <div class="wrap">
+        <div class="article">
+          <h2>Loading a release</h2>
+          <p>PicoMite releases are at <a href="https://github.com/UKTailwind/PicoMite/releases">github.com/<wbr>UKTailwind/<wbr>PicoMite/<wbr>releases</a>. From V8.00.00b7 each build is there twice under the same name:</p>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col">File</th><th scope="col">For</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">PicoMiteRP2040V8.00.00b7.uf2</th><td>The BOOTSEL drive</td></tr>
+                <tr class="hl"><th scope="row">PicoMiteRP2040V8.00.00b7.bin</th><td>A debug probe. The same firmware as one raw image, the bytes exactly as they sit in the flash</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>A <code>.uf2</code> file is made for the BOOTSEL drive: the program is cut into 512-byte blocks, each labelled with the flash address it belongs at. OpenOCD doesn't read that format, which is why the <code>.bin</code> file is there. Releases up to V8.00.00b6 have only the <code>.uf2</code>; for those, <a href="#uf2">make the image from it</a> first.</p>
+          <h3>Step 1: download the .bin file</h3>
+          <p>Take the <code>.bin</code> file for the build the board runs, and copy it into the OpenOCD folder.</p>
+          <h3>Step 2: program it</h3>
+          <p>Open a command prompt or PowerShell window in the OpenOCD folder and run this as one line:</p>
+          <figure class="listing">
+            <figcaption><span class="file">An RP2040 board, on Windows</span></figcaption>
+<pre><code>.&#92;openocd.exe -s scripts -f interface/cmsis-dap.cfg -f target/rp2040.cfg -c "adapter speed 5000" -c "program PicoMiteRP2040V8.00.00b7.bin 0x10000000 verify reset exit"</code></pre>
+          </figure>
+          <p>For an RP2350 board the only change is the target file:</p>
+          <figure class="listing">
+            <figcaption><span class="file">An RP2350 board, on Windows</span></figcaption>
+<pre><code>.&#92;openocd.exe -s scripts -f interface/cmsis-dap.cfg -f target/rp2350.cfg -c "adapter speed 5000" -c "program PicoMiteRP2350V8.00.00b7.bin 0x10000000 verify reset exit"</code></pre>
+          </figure>
+          <p>On Linux and macOS the command begins <code>./openocd</code> and the rest is the same. The parts of it:</p>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col">Part</th><th scope="col">What it does</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>-s scripts</code></th><td>Where the files named by <code>-f</code> are to be found</td></tr>
+                <tr><th scope="row"><code>-f interface/cmsis-dap.cfg</code></th><td>The probe is a CMSIS-DAP adapter</td></tr>
+                <tr><th scope="row"><code>-f target/rp2040.cfg</code></th><td>The chip being programmed: <code>rp2040.cfg</code> or <code>rp2350.cfg</code></td></tr>
+                <tr><th scope="row"><code>adapter speed 5000</code></th><td>The SWD clock in kHz, so 5&nbsp;MHz</td></tr>
+                <tr><th scope="row"><code>program</code> &hellip; <code>0x10000000</code></th><td>Erase what the image will cover and write it. 0x10000000 is where the flash begins in both chips</td></tr>
+                <tr><th scope="row"><code>verify</code></th><td>Read it back and compare</td></tr>
+                <tr><th scope="row"><code>reset</code></th><td>Restart the board, so the new firmware runs</td></tr>
+                <tr><th scope="row"><code>exit</code></th><td>Close OpenOCD when it is done</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>A good run ends like this. The listing is from an RP2350 board, loading 1.2&nbsp;MB, which took 15 seconds; the lines in the middle are shortened.</p>
+<pre><code>Info : RP2350 rev 2, QSPI Flash win w25q128fv/jv id = 0x1840ef size = 16384 KiB in 4096 sectors
+** Programming Started **
+Info :   Erase chunk: 0x00000000 -> 0x0001ffff
+Info :   Erase chunk: 0x00020000 -> 0x0003ffff
+   ...
+Info :   Erase chunk: 0x00120000 -> 0x0012cfff
+** Programming Finished **
+** Verify Started **
+** Verified OK **
+** Resetting Target **
+shutdown command invoked</code></pre>
+          <p><strong>Verified OK</strong> is the line that matters. The board restarts on its own and the new firmware prints its banner on the console.</p>
+          <div class="note">
+            <p><strong>The probe writes exactly what the BOOTSEL drive would have written, to the same places.</strong> So an upgrade behaves the same either way: where a release's notes say that options and stored programs are reset by the upgrade, that is true through the probe too, and where they are kept, they are kept.</p>
+          </div>
+          <p>Two things about file names. OpenOCD treats a backslash as an escape character, so if the image is given with a path, write it with forward slashes: <code>C:/firmware/PicoMite.bin</code>. And a path with spaces in it needs quoting inside a command that is already quoted, which is the reason for copying the file into the OpenOCD folder.</p>
+          <p>Anyone building the firmware from source already has the file: the build makes <code>PicoMite.bin</code> beside <code>PicoMite.uf2</code>. It also makes <code>PicoMite.elf</code>, which holds its own addresses, so that can be given with no address: <code>program PicoMite.elf verify reset exit</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="uf2">
+      <div class="wrap">
+        <div class="article">
+          <h2>Starting from a .uf2 file</h2>
+          <p>For a PicoMite release before V8.00.00b7, or any other firmware that comes only as a <code>.uf2</code> file, this script puts the blocks back together as the raw image. It needs Python&nbsp;3 and nothing else.</p>
+          <figure class="listing">
+            <figcaption><span class="file">uf2tobin.py</span><a class="dl" href="uf2tobin.py" download>Download</a></figcaption>
+<pre><code>#!/usr/bin/env python3
+"""uf2tobin.py: turn a .uf2 firmware file for the RP2040 or RP2350 into a raw
+image that OpenOCD can program through a debug probe.
+
+    python uf2tobin.py firmware.uf2 [firmware.bin]
+
+A .uf2 file is a list of 512-byte blocks, each holding up to 476 bytes of the
+program and the flash address they belong at. This puts them back together as
+one image and prints the address to give OpenOCD.
+
+https://mather.host/blog/debug-probe/
+"""
+import struct
+import sys
+
+MAGIC_START0 = 0x0A324655       # "UF2" and a newline
+MAGIC_START1 = 0x9E5D5157
+MAGIC_END = 0x0AB16F30
+NOT_MAIN_FLASH = 0x00000001     # flag: a block to be skipped when writing flash
+ABSOLUTE = 0xE48BFF57           # the extra first block of an RP2350 file: not part of the program
+FLASH_START = 0x10000000
+FLASH_END = 0x11000000          # 16 MB, the most the chips can address
+
+FAMILIES = {
+    0xE48BFF56: ("RP2040", "rp2040.cfg"),
+    0xE48BFF59: ("RP2350 (Arm)", "rp2350.cfg"),
+    0xE48BFF5A: ("RP2350 (RISC-V)", "rp2350.cfg"),
+    0xE48BFF5B: ("RP2350 (Arm, non-secure)", "rp2350.cfg"),
+}
+
+
+def convert(src, dst):
+    data = open(src, "rb").read()
+    if not data or len(data) % 512:
+        sys.exit(src + " is not a UF2 file: its length is not a multiple of 512 bytes")
+    blocks = {}
+    family = None
+    for offset in range(0, len(data), 512):
+        start0, start1, flags, address, size, _, _, family_id = struct.unpack_from("&lt;8I", data, offset)
+        (end,) = struct.unpack_from("&lt;I", data, offset + 508)
+        if start0 != MAGIC_START0 or start1 != MAGIC_START1 or end != MAGIC_END or size &gt; 476:
+            sys.exit(src + " is not a UF2 file: block %d is damaged" % (offset // 512))
+        if flags &amp; NOT_MAIN_FLASH or family_id == ABSOLUTE:
+            continue
+        if not FLASH_START &lt;= address &lt; FLASH_END:
+            sys.exit("block %d is for address 0x%08X, which is not in the flash" % (offset // 512, address))
+        if family is None:
+            family = family_id
+        blocks[address] = data[offset + 32:offset + 32 + size]
+    if not blocks:
+        sys.exit(src + " has nothing in it to program")
+    first = min(blocks)
+    last = max(blocks)
+    image = bytearray(b"\xff" * (last + len(blocks[last]) - first))
+    for address, payload in blocks.items():
+        image[address - first:address - first + len(payload)] = payload
+    with open(dst, "wb") as f:
+        f.write(image)
+    chip, config = FAMILIES.get(family, ("an unknown chip (family 0x%08X)" % (family or 0), "?"))
+    print("%s: %d bytes for the %s" % (dst, len(image), chip))
+    print("load address 0x%08X, OpenOCD target file target/%s" % (first, config))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) not in (2, 3):
+        sys.exit(__doc__)
+    source = sys.argv[1]
+    if len(sys.argv) == 3:
+        target = sys.argv[2]
+    elif source.lower().endswith(".uf2"):
+        target = source[:-4] + ".bin"
+    else:
+        target = source + ".bin"
+    convert(source, target)</code></pre>
+          </figure>
+          <p>Give it the <code>.uf2</code> file. It writes a <code>.bin</code> file of the same name beside it and says which chip the firmware is for:</p>
+<pre><code>python uf2tobin.py PicoMiteRP2040V8.00.00b6.uf2
+
+PicoMiteRP2040V8.00.00b6.bin: 964352 bytes for the RP2040
+load address 0x10000000, OpenOCD target file target/rp2040.cfg</code></pre>
+          <p>The <code>.bin</code> file is then loaded as above, at the address and with the target file the script prints. Made from the <code>.uf2</code> of a build, it is the same as that build's own <code>.bin</code>, apart from a few bytes of padding at the end.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="console">
+      <div class="wrap">
+        <div class="article">
+          <h2>The probe's serial port</h2>
+          <p>The probe is also a USB-to-serial adapter, on two more of its pins. This is separate from the three debug wires and is not needed for loading firmware, but it is useful when the board's console is a serial port.</p>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col">Probe Pico</th><th scope="col">Pin</th><th scope="col">Connect to</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">GP4, serial out</th><td>6</td><td>The board's serial receive pin</td></tr>
+                <tr><th scope="row">GP5, serial in</th><td>7</td><td>The board's serial transmit pin</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>On the PC it is the serial port that appeared when the probe was plugged in, at whatever speed the terminal program sets. The PicoMite's console is on a serial port when it has been set with <code>OPTION SERIAL CONSOLE</code>, and always on the builds whose USB socket is for a keyboard, which have no USB console. <code>OPTION LIST</code> shows the pins, and the speed is 115200 baud unless it has been changed. With all five wires in place, one USB lead to the probe gives both the console and the means to load new firmware.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="trouble">
+      <div class="wrap">
+        <div class="article">
+          <h2>If it doesn't work</h2>
+          <ul>
+            <li><strong><code>Error: unable to find a matching CMSIS-DAP device</code></strong> means that OpenOCD can't find the probe at all. It isn't plugged in, it has the wrong firmware (check for the new serial port), or another copy of OpenOCD is still running and has it. On Linux it can be a matter of permission: try once with <code>sudo</code>, and if that works, install the udev rules file that comes with OpenOCD.</li>
+            <li><strong>The probe is found but the chip doesn't answer.</strong> OpenOCD reports that it failed to connect to the target. Check that the board is powered, that SWCLK and SWDIO aren't exchanged, that the ground wire is there, and that the target file matches the chip: <code>rp2040.cfg</code> for an RP2040 and <code>rp2350.cfg</code> for an RP2350.</li>
+            <li><strong>It connects but programming or verifying fails.</strong> The wiring is too long or too untidy for 5&nbsp;MHz. Change <code>adapter speed 5000</code> to <code>adapter speed 1000</code> and try again.</li>
+            <li><strong>The script refuses a <code>.uf2</code> file.</strong> It checks every block, so a download that was cut short is reported as damaged. Download the file again.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Peter Mather · mather.host</span>
+      <nav aria-label="Footer">
+        <a href="https://github.com/UKTailwind">GitHub</a>
+        <a href="https://github.com/UKTailwind/mather.host">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js" defer></script>
+</body>
+</html>
