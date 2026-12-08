@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Colour Maximite 2 G3 — mather.host</title>
-  <meta name="description" content="The Colour Maximite 2 G3: a G2 with HDMI video and sound from a MacroSilicon MS7210, and every sound through the HDMI screen and the audio socket at once. Open hardware, with EasyEDA Pro design files.">
+  <meta name="description" content="The Colour Maximite 2 G3: a G2 with HDMI video and sound from a MacroSilicon MS7210, the WiFi and Bluetooth radio on the board, and a Qwiic / STEMMA QT socket. Open hardware, with EasyEDA Pro design files.">
   <meta name="theme-color" content="#1f7a5c">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/site.css">
@@ -33,11 +33,12 @@
       <div class="wrap">
         <p class="eyebrow">// cd /cmm2/g3</p>
         <h1>Colour Maximite 2 G3</h1>
-        <p class="lede">The Colour Maximite 2 with HDMI. The G3 is a G2 whose picture goes to an HDMI transmitter instead of VGA, and whose sound plays through the HDMI screen and the audio socket at the same time. Everything else is the G2's, so G2 programs and add-ons work on it unchanged.</p>
+        <p class="lede">The Colour Maximite 2 with HDMI. The G3 is a G2 whose picture goes to an HDMI transmitter instead of VGA, and whose sound plays through the HDMI screen and the audio socket at the same time. It also has the WiFi and Bluetooth radio on the board, and a Qwiic / STEMMA&nbsp;QT socket for I2C add-ons. Everything else is the G2's, so G2 programs and add-ons work on it unchanged.</p>
         <div class="stats">
           <div class="stat"><b>HDMI</b><span>picture and sound</span></div>
           <div class="stat"><b>1920×1080</b><span>at 60&nbsp;Hz, as on the G2</span></div>
-          <div class="stat"><b>V8.00.00</b><span>firmware, from the first beta</span></div>
+          <div class="stat"><b>WiFi</b><span>and Bluetooth, on the board</span></div>
+          <div class="stat"><b>8.00.00RC1</b><span>firmware, or later</span></div>
         </div>
       </div>
     </section>
@@ -45,19 +46,21 @@
     <section class="section">
       <div class="wrap split">
         <figure class="photo">
-          <img src="/assets/img/cmm2-g3.jpg" alt="An assembled Colour Maximite 2 G3 board, with the HDMI socket at the top right" width="1100" height="972">
-          <figcaption>An assembled G3. The HDMI socket and its MS7210 transmitter are at the top right, where the G2 has its VGA socket.</figcaption>
+          <img src="/assets/img/cmm2-g3-v12.jpg" alt="An assembled Colour Maximite 2 G3 board, V1.2, with the HDMI socket at the top right and the radio module at the lower right" width="949" height="827">
+          <figcaption>An assembled G3. The HDMI socket and its MS7210 transmitter are at the top right, where the G2 has its VGA socket, with the white Qwiic socket to their left. The radio module is at the lower right.</figcaption>
         </figure>
         <div class="article">
           <h2>What's different from the G2</h2>
-          <p>Only two things, and both are about getting the picture and the sound to a modern screen.</p>
+          <p>Four things: the picture and the sound go to a modern screen, the radio is on the board, and there's a socket for I2C add-ons. The article <a href="/blog/cmm2-g3-boards/">The Colour Maximite&nbsp;2&nbsp;G3 boards are here</a> goes through them.</p>
           <dl class="spec">
             <dt>Video</dt><dd>HDMI, from a MacroSilicon MS7210 fed with the processor's 24-bit digital video, in place of the G2's VGA socket and its resistor ladders</dd>
             <dt>Sound</dt><dd>Every sound plays through the HDMI screen and the 3.5&nbsp;mm audio socket at once</dd>
+            <dt>WiFi</dt><dd>The Raspberry Pi RM2 radio of the <a href="/cmm2/wifi/">WiFi module</a>, with its Bluetooth, on the board. It has a bus of its own, so it uses none of the I/O connector's pins and SPI2 stays free</dd>
+            <dt>I2C</dt><dd>A Qwiic / STEMMA&nbsp;QT socket on the rear edge, wired to the first I2C channel (pins 3 and 5 of the I/O connector) and 3.3&nbsp;V</dd>
           </dl>
           <h3>What's the same</h3>
           <p>The rest of the board is the G2's: the STM32H743 processor, 32&nbsp;MB of SDRAM, the SD card, the USB socket for a keyboard, mouse and gamepads, the PS/2 mouse, power and the serial console over USB, the 40-pin I/O header, the Wii Nunchuk and Classic connector, the IR receiver, the DS3231 real-time clock with its backup battery, and the DS18B20 temperature sensor. The <a href="https://github.com/UKTailwind/CMM2V1.5/blob/main/docs/manual/Colour_Maximite_2_User_Manual.pdf">Colour Maximite 2 User Manual</a> describes them all.</p>
-          <p>Because the I/O header is the same, the <a href="/cmm2/wifi/">WiFi module</a> fits a G3 exactly as it fits a G2.</p>
+          <p>The I/O header is the same too, pin for pin. A G3 doesn't need the plug-in <a href="/cmm2/wifi/">WiFi module</a>, and the firmware uses the radio on the board.</p>
         </div>
       </div>
     </section>
@@ -96,7 +99,7 @@
       <div class="wrap">
         <div class="article">
           <h2>Firmware</h2>
-          <p>G3 support is part of MMBasic V8.00.00 for the Colour Maximite 2, from its first beta. One firmware file runs on the G1, the G2 and the G3: at start-up it recognises a G3 by its HDMI transmitter, which answers on the same I2C bus as the real-time clock, and sets it up. The firmware is loaded exactly as on a G2.</p>
+          <p>G3 support is part of MMBasic V8.00.00 for the Colour Maximite 2. Use 8.00.00RC1 or later, the first release tested on a G3 with its radio on the board. One firmware file runs on the G1, the G2 and the G3: at start-up it recognises a G3 by its HDMI transmitter, which answers on the same I2C bus as the real-time clock, finds the radio, and sets both up. The firmware is loaded exactly as on a G2.</p>
           <div class="links">
             <a href="https://github.com/UKTailwind/CMM2V1.5/releases">Firmware releases</a>
             <a href="https://github.com/UKTailwind/CMM2V1.5">Source</a>
@@ -110,15 +113,15 @@
       <div class="wrap split">
         <div class="article">
           <h2>Building one</h2>
-          <p>The design files are in the <a href="https://github.com/UKTailwind/Pico-Computer-3">Pico-Computer-3 repository</a>, named <em>CMM2 V2 G3 V1.1</em>. They hold the EasyEDA Pro project, the Gerbers, and a bill of materials and placement file with LCSC part numbers, which is everything a board house needs to make and assemble the board.</p>
-          <p>The HDMI transmitter is the MacroSilicon MS7210 (LCSC C2914249), with its own 1.2&nbsp;V regulator.</p>
+          <p>The design files are in the <a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files">Colour-Maximite-2-G2-G3-design-files repository</a>, named <em>CMM2 V2 G3 V1.2</em>. They hold the EasyEDA Pro project, the Gerbers, and a bill of materials and placement file with LCSC part numbers, which is everything a board house needs to make and assemble the board.</p>
+          <p>The HDMI transmitter is the MacroSilicon MS7210 (LCSC C2914249), with its own 1.2&nbsp;V regulator. The radio is the Raspberry Pi RM2 (RMC20452T), with its own 3.3&nbsp;V regulator.</p>
         </div>
         <ul class="doclist" style="columns:1">
-          <li><a href="https://github.com/UKTailwind/Pico-Computer-3/blob/main/CMM2%20V2%20G3%20V1.1.pdf">Schematic</a><span>PDF of the whole board</span></li>
-          <li><a href="https://github.com/UKTailwind/Pico-Computer-3/raw/main/CMM2%20V2%20G3%20V1.zip">Gerbers</a><span>Zip file for the board house</span></li>
-          <li><a href="https://github.com/UKTailwind/Pico-Computer-3/raw/main/CMM2%20V2%20G3%20V1.1%20BOM.xlsx">Bill of materials</a><span>Excel, with LCSC part numbers</span></li>
-          <li><a href="https://github.com/UKTailwind/Pico-Computer-3/raw/main/CMM2%20V2%20G3%20V1.1%20CPL.xlsx">Placement file</a><span>Excel, for assembly</span></li>
-          <li><a href="https://github.com/UKTailwind/Pico-Computer-3/raw/main/CMM2%20V2%20G3%20V1.1.eprj2">EasyEDA Pro project</a><span>To change the design</span></li>
+          <li><a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files/blob/main/CMM2%20V2%20G3%20V1.2.pdf">Schematic</a><span>PDF of the whole board</span></li>
+          <li><a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files/raw/main/CMM2%20V2%20G3%20V1.2.zip">Gerbers</a><span>Zip file for the board house</span></li>
+          <li><a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files/raw/main/CMM2%20V2%20G3%20V1.2%20BOM.xlsx">Bill of materials</a><span>Excel, with LCSC part numbers</span></li>
+          <li><a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files/raw/main/CMM2%20V2%20G3%20V1.2%20CPL.xlsx">Placement file</a><span>Excel, for assembly</span></li>
+          <li><a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files/raw/main/CMM2%20V2%20G3%20V1.2.eprj2">EasyEDA Pro project</a><span>To change the design</span></li>
         </ul>
       </div>
     </section>

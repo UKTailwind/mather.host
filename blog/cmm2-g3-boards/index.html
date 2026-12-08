@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Colour Maximite 2 G3 boards are here — mather.host</title>
+  <meta name="description" content="The first Colour Maximite 2 G3 boards are built and running under MMBasic 8.00.00RC1. What has changed from the G2: HDMI picture and sound, the WiFi and Bluetooth radio on the board, and a Qwiic / STEMMA QT socket on the rear edge. With the design files.">
+  <meta name="theme-color" content="#1f7a5c">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/article.css">
+  <meta property="og:title" content="The Colour Maximite 2 G3 boards are here">
+  <meta property="og:description" content="HDMI picture and sound, WiFi and Bluetooth on the board, and a Qwiic / STEMMA QT socket: what has changed from the G2, the firmware that runs it, and the design files.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://mather.host/blog/cmm2-g3-boards/">
+  <meta property="og:image" content="https://mather.host/assets/img/cmm2-g3-v12.jpg">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="mather.host home"><span class="prompt">&gt;</span><span>mather<span class="tld">.host</span></span><span class="cursor" aria-hidden="true"></span></a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/picomite/">PicoMite</a>
+        <a href="/pico-computer-3/">Pico Computer 3</a>
+        <a href="/cmm2/">CMM2</a>
+        <a href="/pcb/">PCB Designs</a>
+        <a href="/ai/">AI</a>
+        <a href="/projects/">Projects</a>
+        <a href="/blog/" aria-current="page">Blog</a>
+        <a class="ext" href="https://github.com/UKTailwind">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero compact">
+      <div class="wrap">
+        <p class="eyebrow">// cd /blog/cmm2-g3-boards</p>
+        <h1>The Colour Maximite&nbsp;2&nbsp;G3 boards are here</h1>
+        <p class="lede">The first Colour Maximite&nbsp;2&nbsp;G3 boards have arrived and are running, and MMBasic 8.00.00RC1 supports them with nothing to set. A G3 is a G2 with three changes: HDMI picture and sound in place of VGA, the WiFi and Bluetooth radio on the board instead of plugged in behind it, and a Qwiic / STEMMA&nbsp;QT socket on the rear edge for I2C add-ons. The design files are published for anyone who wants to build one.</p>
+        <p class="post-meta"><time datetime="2026-12-08">8 December 2026</time><span>G3 board V1.2</span><span>MMBasic 8.00.00RC1</span></p>
+      </div>
+    </section>
+
+    <section class="section" id="summary">
+      <div class="wrap">
+        <div class="article">
+          <figure class="photo">
+            <img src="/assets/img/cmm2-g3-v12.jpg" alt="An assembled Colour Maximite 2 G3 board, V1.2. Along the top edge are the USB sockets, the 40-pin I/O connector, a small white 4-pin socket and the HDMI socket. The radio module is at the lower right." width="949" height="827">
+            <figcaption>An assembled G3, seen from above with its rear edge at the top. Along that edge, left to right: the USB sockets, the I/O connector, the white Qwiic socket and the HDMI socket, with the MS7210 HDMI transmitter just below it. The radio module is at the lower right, its antenna at the board's edge.</figcaption>
+          </figure>
+
+          <h2 style="margin-top:1.4em">In short</h2>
+          <ul class="findings">
+            <li><b>HDMI, picture and sound.</b> One cable to a monitor or a television. Every G2 video mode, up to 1920&nbsp;×&nbsp;1080 at 60&nbsp;Hz, with nothing to adjust, and the sound comes out of the screen as well as the audio socket.</li>
+            <li><b>WiFi and Bluetooth on the board.</b> The radio that a G1 or a G2 plugs onto its I/O connector is soldered to the G3, on a bus of its own. It takes none of the connector's pins.</li>
+            <li><b>A Qwiic / STEMMA&nbsp;QT socket.</b> On the rear edge, wired to the first I2C channel. Sensor and display boards from SparkFun, Adafruit and others plug in with a ready-made cable.</li>
+            <li><b>Everything else is the G2's.</b> The same processor, memory and I/O connector, and the same firmware file. G2 programs run on it unchanged.</li>
+          </ul>
+
+          <h3>On this page</h3>
+          <ol class="toc">
+            <li><a href="#changes">From the G2 to the G3</a></li>
+            <li><a href="#hdmi">HDMI picture and sound</a></li>
+            <li><a href="#wifi">WiFi and Bluetooth on the board</a></li>
+            <li><a href="#qwiic">The Qwiic / STEMMA&nbsp;QT socket</a></li>
+            <li><a href="#firmware">The firmware: 8.00.00RC1</a></li>
+            <li><a href="#build">Building one</a></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="changes">
+      <div class="wrap">
+        <div class="article">
+          <h2>From the G2 to the G3</h2>
+          <p>The G3 started as a copy of the G2's design, and it has stayed as close to it as the three changes allow. The HDMI socket is where the VGA socket was.</p>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col"></th><th scope="col">G2</th><th scope="col">G3</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Picture</th><td>VGA, made by resistor ladders</td><td class="hl">HDMI, from a MacroSilicon MS7210 transmitter</td></tr>
+                <tr><th scope="row">Sound</th><td>The 3.5&nbsp;mm audio socket</td><td class="hl">The HDMI screen and the 3.5&nbsp;mm audio socket, together</td></tr>
+                <tr><th scope="row">WiFi and Bluetooth</th><td>The <a href="/cmm2/wifi/">plug-in module</a> on the rear I/O connector, which takes SPI2 and four of the connector's pins</td><td class="hl">On the board, on a bus of its own. No pins taken</td></tr>
+                <tr><th scope="row">I2C add-ons</th><td>Wired to the I/O connector</td><td class="hl">A Qwiic / STEMMA&nbsp;QT socket as well</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The rest is unchanged: the 480&nbsp;MHz STM32H743 processor, 32&nbsp;MB of SDRAM, the SD card, the USB socket for a keyboard, mouse and gamepads, the PS/2 mouse, power and the serial console over USB, the 40-pin I/O connector with every pin where the G2 has it, the Wii Nunchuk and Classic connector, the IR receiver, the DS3231 real-time clock with its backup battery, and the DS18B20 temperature sensor. Programs written for a G2 run as they are. One that needs to know which board it's on can ask: <code>MM.DEVICE$</code> returns <code>"Colour Maximite 2 G3"</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="hdmi">
+      <div class="wrap">
+        <div class="article">
+          <h2>HDMI picture and sound</h2>
+          <p>A G2 makes its VGA picture with ladders of resistors, which turn the processor's digital video into three analogue voltages. On the G3 the processor's 24-bit digital video goes straight to a MacroSilicon MS7210 HDMI transmitter instead, so the ladders and the VGA socket are gone. The firmware sets the chip up as the board starts, and the picture is there from the moment it's switched on.</p>
+          <p>All the G2's video modes are there, up to 1920&nbsp;×&nbsp;1080 at 60&nbsp;Hz. Because the signal is digital, there's nothing to adjust:</p>
+          <ul>
+            <li><strong>Full colour levels</strong> in every mode, whatever <code>OPTION VGA OUTPUT</code> says.</li>
+            <li><strong>No centring.</strong> HDMI tells the screen where the picture is, so <code>OPTION HORIZONTAL OFFSET</code> isn't needed and the monitor's auto-adjust button never comes into it.</li>
+            <li><strong>Standard timings.</strong> Modes with wide pixels are sent at standard HDMI timings with each pixel repeated, so screens accept them.</li>
+            <li><strong>Small screens.</strong> Mode 18 is sent as 1024&nbsp;×&nbsp;600 at 60&nbsp;Hz, the resolution of many small HDMI displays.</li>
+            <li><strong>DVI monitors.</strong> For a monitor that doesn't accept the full HDMI signal, <code>OPTION DVI ON</code> sends plain DVI. The picture is the same, and the sound goes to the audio socket alone.</li>
+          </ul>
+          <h3>Sound through the screen</h3>
+          <p>The same cable carries the sound. A G3 sends everything it plays to the HDMI screen and to the 3.5&nbsp;mm audio socket at the same time, and <code>PLAY VOLUME</code> sets both. There's no option to choose between them: a monitor without speakers stays silent while the socket carries on. WAV, FLAC and MP3 files, MOD music, MIDI and the sound of loadable programs such as Doom reach the screen at their full 16 bits, where the audio socket gives 12, as on a G2.</p>
+          <p>The <a href="/cmm2/g3/">G3 page</a> has the details of the modes and of which sounds go where.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="wifi">
+      <div class="wrap">
+        <div class="article">
+          <h2>WiFi and Bluetooth on the board</h2>
+          <p>On a G1 or a G2, WiFi comes from the <a href="/cmm2/wifi/">WiFi module</a>, a small board that plugs onto the rear I/O connector. The G3 has the same radio soldered to the main board: a Raspberry Pi RM2, which holds the Infineon CYW43439 of the Pico&nbsp;W and Pico&nbsp;2&nbsp;W. It has its own 3.3&nbsp;V regulator beside it, and its antenna sits at the edge of the board, with the copper cleared from every layer around it as the RM2's datasheet asks.</p>
+          <ul>
+            <li><strong>Nothing to plug in, and nothing to tell the firmware.</strong> MMBasic finds the radio on the board by itself. Type <code>OPTION WIFI "MyNetwork", "MyPassword"</code> once and the G3 joins your network every time it's switched on.</li>
+            <li><strong>No pins taken.</strong> The plug-in module talks to the processor over SPI2 and uses pins 32, 33, 38 and 40 of the I/O connector, so with WiFi on, a G1 or G2 loses those and SPI2. The G3's radio has a bus of its own that goes nowhere near the connector. Every I/O pin, and SPI2, stays free with the WiFi running.</li>
+            <li><strong>Quick.</strong> The radio's bus runs at 30&nbsp;MHz. Downloads of 8&nbsp;MB files from a PC on the same network came in at about 2.3&nbsp;MB a second.</li>
+            <li><strong>Bluetooth too.</strong> The same radio connects Bluetooth keyboards, mice, speakers and headphones, and serial devices.</li>
+          </ul>
+          <p>What the radio is for is the same on every generation. MMBasic V8 has the WebMite's networking: a web server, HTTP and HTTPS clients, UDP, MQTT, network time, a Telnet console and TFTP file transfer, all from BASIC. The programs zip adds a web browser, curl and an internet radio. On a G3 they all work as the board comes.</p>
+          <p>A G3 can also be built without its radio. The firmware then reports <code>WiFi module not found</code> at its first start, and carries on without looking again.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="qwiic">
+      <div class="wrap">
+        <div class="article">
+          <h2>The Qwiic / STEMMA&nbsp;QT socket</h2>
+          <p>Qwiic is SparkFun's name, and STEMMA&nbsp;QT is Adafruit's, for the same thing: a small 4-pin socket that carries 3.3&nbsp;V, ground and the two I2C lines. Hundreds of sensor, display, clock and input boards have one, most have two so that they can be chained, and the cables come ready made. Nothing needs soldering and nothing can be wired backwards.</p>
+          <p>The G3's socket is the small white one on the rear edge of the board, between the I/O connector and the HDMI socket. It's wired like this:</p>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col" class="num">Socket pin</th><th scope="col">Carries</th><th scope="col">The same as</th></tr></thead>
+              <tbody>
+                <tr><th scope="row" class="num">1</th><td>Ground</td><td>The I/O connector's ground pins</td></tr>
+                <tr><th scope="row" class="num">2</th><td>3.3&nbsp;V</td><td>The I/O connector's 3.3&nbsp;V pins</td></tr>
+                <tr><th scope="row" class="num">3</th><td>I2C SDA</td><td>Pin 3 of the I/O connector</td></tr>
+                <tr><th scope="row" class="num">4</th><td>I2C SCL</td><td>Pin 5 of the I/O connector</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>That's the first I2C channel, the one the <code>I2C</code> commands use. The board already has 10k pull-up resistors on both lines, so a device needs none of its own. This short program lists the address of every device plugged in:</p>
+<pre><code>I2C OPEN 100, 1000
+For a = 8 To 119
+  I2C CHECK a
+  If MM.I2C = 0 Then Print "Device at &amp;H"; Hex$(a, 2)
+Next
+I2C CLOSE</code></pre>
+          <p>Two things to keep in mind. The socket shares its lines with pins 3 and 5, so while I2C is open those two pins aren't free for anything else. And its 3.3&nbsp;V is the supply that the I/O connector's 3.3&nbsp;V pins share, which the User Manual limits to 100&nbsp;mA in all: plenty for sensors and small displays, but not for a strip of LEDs.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="firmware">
+      <div class="wrap">
+        <div class="article">
+          <h2>The firmware: 8.00.00RC1</h2>
+          <p>MMBasic 8.00.00RC1 is the first release candidate of version 8 for the Colour Maximite&nbsp;2, after seven betas, and the first release tested on a G3 with its radio on the board. It runs the radio's bus at four times the speed the last beta did. One firmware file, <code>CMM2_MMBasic_8.00.00RC1.bin</code>, runs on the G1, the G2 and the G3. As it starts it works out which board it's on: a G3 by its HDMI transmitter, and the radio on its board by a pin that the board ties to ground. It then sets both up. It's loaded exactly as on a G2.</p>
+          <p>The release was tested on one of the new boards before it went out: the firmware's test suites, every program in the programs zip started once, and nine 8&nbsp;MB downloads in a row with the board still answering after each. Besides the G3, RC1 makes a USB or Bluetooth mouse's interrupts work, lets <code>OPTION DEFAULT MODE</code> choose a font (1920&nbsp;×&nbsp;1080 in font 1 gives 240 characters by 90), and puts the internet radio in the programs zip. The release notes list the rest.</p>
+          <p>If you're updating a board, save its options first with <code>OPTION DISK SAVE</code> and load them back afterwards: writing the firmware erases them. The release notes' "Before you update" has the details, and more for anyone coming from version 7.</p>
+          <div class="links">
+            <a href="https://github.com/UKTailwind/CMM2V1.5/releases/tag/v8.00.00RC1">8.00.00RC1: download and release notes</a>
+            <a href="https://github.com/UKTailwind/CMM2V1.5/releases/download/v8.00.00RC1/Colour_Maximite_2_User_Manual.pdf">User Manual</a>
+            <a href="/cmm2/">About the CMM2 firmware →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="build">
+      <div class="wrap split">
+        <div class="article">
+          <h2>Building one</h2>
+          <p>The G3 is open hardware, and its design files have a repository of their own: <a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files">Colour-Maximite-2-G2-G3-design-files</a>. The G3's are named <em>CMM2 V2 G3 V1.2</em>: the EasyEDA Pro project, the Gerbers for the four-layer board, and a bill of materials and placement file with LCSC part numbers. That's everything a board house needs to make and assemble it.</p>
+          <p>V1.2 takes the place of the V1.1 files published in November, which had HDMI but no radio on the board. The repository also holds the G2's files, as <em>CMM2G2V2.0</em>, for anyone who would rather have VGA.</p>
+          <p>Please report problems with the board or the firmware on <a href="https://www.thebackshed.com/forum/">The Back Shed</a> forum.</p>
+          <p class="back"><a href="/blog/">← All articles</a></p>
+        </div>
+        <ul class="doclist" style="columns:1">
+          <li><a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files/blob/main/CMM2%20V2%20G3%20V1.2.pdf">Schematic</a><span>PDF of the whole board</span></li>
+          <li><a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files/raw/main/CMM2%20V2%20G3%20V1.2.zip">Gerbers</a><span>Zip file for the board house</span></li>
+          <li><a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files/raw/main/CMM2%20V2%20G3%20V1.2%20BOM.xlsx">Bill of materials</a><span>Excel, with LCSC part numbers</span></li>
+          <li><a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files/raw/main/CMM2%20V2%20G3%20V1.2%20CPL.xlsx">Placement file</a><span>Excel, for assembly</span></li>
+          <li><a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files/raw/main/CMM2%20V2%20G3%20V1.2.eprj2">EasyEDA Pro project</a><span>To change the design</span></li>
+          <li><a href="https://github.com/UKTailwind/Colour-Maximite-2-G2-G3-design-files/blob/main/CMM2%20V2%20G3%20V1.2.jpg">Photo</a><span>The assembled board, as above</span></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Peter Mather · mather.host</span>
+      <nav aria-label="Footer">
+        <a href="https://github.com/UKTailwind">GitHub</a>
+        <a href="https://github.com/UKTailwind/mather.host">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js" defer></script>
+</body>
+</html>
