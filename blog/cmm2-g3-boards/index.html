@@ -65,6 +65,7 @@
             <li><a href="#hdmi">HDMI picture and sound</a></li>
             <li><a href="#wifi">WiFi and Bluetooth on the board</a></li>
             <li><a href="#qwiic">The Qwiic / STEMMA&nbsp;QT socket</a></li>
+            <li><a href="#usb">Why there is no USB hub on the board</a></li>
             <li><a href="#firmware">The firmware: 8.00.00RC1</a></li>
             <li><a href="#build">Building one</a></li>
           </ol>
@@ -155,6 +156,40 @@ For a = 8 To 119
 Next
 I2C CLOSE</code></pre>
           <p>Two things to keep in mind. The socket shares its lines with pins 3 and 5, so while I2C is open those two pins aren't free for anything else. And its 3.3&nbsp;V is the supply that the I/O connector's 3.3&nbsp;V pins share, which the User Manual limits to 100&nbsp;mA in all: plenty for sensors and small displays, but not for a strip of LEDs.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="usb">
+      <div class="wrap">
+        <div class="article">
+          <h2>Why there is no USB hub on the board</h2>
+          <p>The G3 keeps the G2's two stacked USB sockets. The upper one is the USB host socket, and the lower one is wired for a PS/2 mouse. A hub chip on the board would have turned them into several USB ports, and it was left out on purpose.</p>
+          <p>The reason is a fault in the STM32H743's USB controller: it can't reliably reach a low-speed device through a hub. ST lists the fault in the processor's errata, for every revision of the chip, with no workaround. So that one slow device can't take the others down with it, MMBasic refuses a low-speed device on a hub:</p>
+<pre>USB low-speed device behind a hub is not supported: plug it in directly</pre>
+          <p>A device plugged straight into the socket has no hub in its way, and works at any speed.</p>
+          <p>With a hub on the board, every socket would be behind it for good, and nothing could ever be plugged in directly. No low-speed keyboard could then be used on the computer at all. That would rule out a great many: plain office keyboards, and the ones in cheap keyboard-and-mouse sets, are often low speed, and so are most ordinary mice.</p>
+
+          <h3>As built: the keyboard and mouse you already have</h3>
+          <ul>
+            <li><strong>The keyboard</strong> plugs straight into the upper socket. With no hub between it and the processor, an older low-speed keyboard works as well as a new one.</li>
+            <li><strong>The mouse</strong> plugs into the lower socket, which carries PS/2 signals on a USB connector. Many older USB mice can also work as PS/2 mice, the kind once sold with a small adaptor for a PS/2 port, and any of those works there with no adaptor. Type <code>OPTION MOUSE 0</code> once, and it's the computer's mouse from then on: the editor, the file manager and the GUI controls use it, and programs read it with <code>MOUSE()</code>.</li>
+          </ul>
+          <p>So an old keyboard and an old mouse make a complete set, and neither has to be full speed. The one keyboard to avoid is a low-speed one with USB ports of its own: those ports are a hub inside the keyboard, with the keyboard behind it.</p>
+
+          <h3>Adding a hub of your own</h3>
+          <p>For more than that, plug an inexpensive 4-port hub into the upper socket. It gives room beside the keyboard for a USB mouse, gamepads, a flash drive or a USB serial adaptor.</p>
+          <p>The price is the limit the board avoids on its own: <strong>every keyboard, mouse and gamepad on the hub must be a full-speed device</strong>. Flash drives and USB serial adaptors always are. The PS/2 mouse in the lower socket isn't a USB device, so it carries on working whatever is on the hub.</p>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col"></th><th scope="col">Keyboard</th><th scope="col">Mouse</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">As built, no hub</th><td>Any USB keyboard, low speed or full speed, in the upper socket</td><td>A mouse that can work as a PS/2 mouse, in the lower socket</td></tr>
+                <tr><th scope="row">With a hub in the upper socket</th><td>Full speed only</td><td>Full speed on the hub, or a PS/2-capable mouse in the lower socket</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>If you do add a hub, <a href="/blog/cmm2-usb-full-speed/">Choosing full-speed USB devices for the CMM2</a> shows how to tell a full-speed keyboard, mouse or gamepad from its specifications, and how to check one you already own.</p>
         </div>
       </div>
     </section>
