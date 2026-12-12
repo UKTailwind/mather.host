@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One test suite for two firmwares — mather.host</title>
+  <meta name="description" content="The PicoMite and the Colour Maximite 2 now share one set of conformance tests: BASIC programs that check themselves, run on real boards by one runner, with a verdict in minutes. How it works, what it covers, and what it has found so far.">
+  <meta name="theme-color" content="#1f7a5c">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/article.css">
+  <meta property="og:title" content="One test suite for two firmwares">
+  <meta property="og:description" content="The PicoMite and the Colour Maximite 2 now share one set of conformance tests: BASIC programs that check themselves, run on real boards, with a verdict in minutes.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://mather.host/blog/conformance-tests/">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="mather.host home"><span class="prompt">&gt;</span><span>mather<span class="tld">.host</span></span><span class="cursor" aria-hidden="true"></span></a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/picomite/">PicoMite</a>
+        <a href="/pico-computer-3/">Pico Computer 3</a>
+        <a href="/cmm2/">CMM2</a>
+        <a href="/pcb/">PCB Designs</a>
+        <a href="/ai/">AI</a>
+        <a href="/projects/">Projects</a>
+        <a href="/blog/" aria-current="page">Blog</a>
+        <a class="ext" href="https://github.com/UKTailwind">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero compact">
+      <div class="wrap">
+        <p class="eyebrow">// cd /blog/conformance-tests</p>
+        <h1>One test suite for two firmwares</h1>
+        <p class="lede">MMBasic runs on twenty builds of the PicoMite and on three generations of the Colour Maximite&nbsp;2, and a change to one can break another. Both firmwares are now checked by the same set of conformance tests: BASIC programs that check themselves, run on real boards by one runner, with a verdict in minutes. This article explains how it works, what it covers, and what it has found so far.</p>
+        <p class="post-meta"><time datetime="2026-12-12">12 December 2026</time><span>PicoMite V8.00.00RC4</span><span>CMM2 8.00.00RC2</span></p>
+      </div>
+    </section>
+
+    <section class="section" id="summary">
+      <div class="wrap">
+        <div class="article">
+          <h2>In short</h2>
+          <ul class="findings">
+            <li><b>The tests judge themselves.</b> Each test is a BASIC program that prints a line for every check it makes: OK, FAIL or SKIP. Nothing is compared with stored output, so a run is green or red on its own.</li>
+            <li><b>Tested by what a board has, not by which build it runs.</b> A test says what it needs: a display, WiFi, the loader, a command. The runner asks the board what it has and runs the tests that apply.</li>
+            <li><b>One test serves both firmwares.</b> Where the PicoMite and the Colour Maximite&nbsp;2 have the same feature, the same program tests it on both, and the few places they differ are written down in the test.</li>
+            <li><b>Minutes, not hours.</b> About 2,000 checks take 4&nbsp;minutes on a Colour Maximite&nbsp;2&nbsp;G3 and 13 on a Pico Computer&nbsp;3. The regression it replaces on the Colour Maximite&nbsp;2 took about two hours a cycle.</li>
+          </ul>
+
+          <h3>On this page</h3>
+          <ol class="toc">
+            <li><a href="#why">Why a new suite</a></li>
+            <li><a href="#test">What a test looks like</a></li>
+            <li><a href="#runner">What the runner does</a></li>
+            <li><a href="#tiers">The five tiers</a></li>
+            <li><a href="#both">One test, two firmwares</a></li>
+            <li><a href="#results">Where it stands</a></li>
+            <li><a href="#found">What it has found</a></li>
+            <li><a href="#gaps">What it does not cover</a></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="why">
+      <div class="wrap">
+        <div class="article">
+          <h2>Why a new suite</h2>
+          <p>The PicoMite firmware is built twenty ways: for the RP2040 and the RP2350, with VGA, HDMI or an LCD panel, with or without USB, WiFi and Bluetooth. The Colour Maximite&nbsp;2 has one firmware file for its three generations, G1, G2 and G3. Most of the MMBasic language is common to all of them, and the two firmwares now share a good deal of code, so a fix made for one is often carried to the other.</p>
+          <p>Until now each firmware had its own regression tests, and most of them worked by comparison: run a program, capture what it prints, and compare that with a copy kept from an earlier run. That has three weaknesses:</p>
+          <ul>
+            <li><strong>The stored copy is only as right as the day it was made.</strong> If the firmware was wrong then, the test passes for ever.</li>
+            <li><strong>Anything that changes for a good reason fails.</strong> A version number, a memory figure, a time, or a message reworded, all show up as differences that someone has to read and wave through.</li>
+            <li><strong>It is slow.</strong> A full cycle on the Colour Maximite&nbsp;2 took about two hours, much of it repeating the same checks on each board.</li>
+          </ul>
+          <p>The new suite is built the other way round. A test knows the right answer and says whether it got it.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="test">
+      <div class="wrap">
+        <div class="article">
+          <h2>What a test looks like</h2>
+          <p>A test module is an ordinary BASIC program. Comment lines at its top say what it needs and what it tests, and then it makes its checks with a handful of routines: <code>ct_eq_i</code> compares two integers, <code>ct_eq_s</code> two strings, <code>ct_err</code> checks that the last statement gave an error, and so on. This is the start of the module that tests folders:</p>
+          <figure class="listing">
+            <figcaption><span class="file">core/fsops.bas (the beginning, as it runs on a PicoMite)</span></figcaption>
+<pre><code>' REQ: FILE
+' DIALECT: any
+' COVERS: MKDIR CHDIR RMDIR CWD$ RENAME COPY KILL DIR$(
+Option Explicit
+ct_begin "fsops"
+Dim Integer i, n
+Dim String s$, d$, home$, list$
+
+home$ = Cwd$
+d$ = ct_dir$ + "/fsops"
+ct_eq_i "the folder is not there to start with", MM.Info(EXISTS DIR d$), 0
+
+' --- MKDIR
+MkDir d$
+ct_eq_i "mkdir makes a folder", MM.Info(EXISTS DIR d$), 1
+ct_eq_i "exists file says -1 for a folder", MM.Info(EXISTS FILE d$), -1
+On Error Skip
+MkDir d$
+ct_err "mkdir of a folder that is there", ""</code></pre>
+          </figure>
+          <p>Run on a board, it prints one line for each check:</p>
+<pre><code>#CT BEGIN fsops 1
+#CT OK 1 the folder is not there to start with
+#CT OK 2 mkdir makes a folder
+#CT OK 3 exists file says -1 for a folder
+#CT OK 4 mkdir of a folder that is there
+#CT OK 5 nested mkdir
+...
+#CT END fsops pass=34 fail=0 skip=0</code></pre>
+          <p>A check that fails prints what it got and what it wanted, so the line itself says what is wrong:</p>
+<pre><code>#CT FAIL 9 rgb(magenta) | got=16711872 want=16711935</code></pre>
+          <p>The modules follow a few rules so that they give the same answer every time. They print no version, memory figure or time. A time is checked against a tolerance. Each makes its own files in its own folder and removes them, and leaves the clock, the options and the pins as it found them.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="runner">
+      <div class="wrap">
+        <div class="article">
+          <h2>What the runner does</h2>
+          <p>The runner is one Python program on the PC, talking to the board over its serial console. Nothing is installed on the board, and no option is changed. For each run it:</p>
+          <ol>
+            <li><strong>Restarts the board</strong> with <code>CPU RESTART</code>, so that every run starts from the same state, whatever the last program left behind.</li>
+            <li><strong>Checks the ground it stands on.</strong> A small program tests the few things the test routines themselves rely on. If that fails, nothing else is believed and the run stops.</li>
+            <li><strong>Asks the board what it has.</strong> It reads <code>LIST COMMANDS</code> and <code>LIST FUNCTIONS</code>, and runs a probe for the display, the SD card, WiFi and memory. That gives the list of capabilities the tests are matched against.</li>
+            <li><strong>Compares the keywords with the source.</strong> A tool builds the list of commands and functions for every one of the twenty PicoMite builds, and for the Colour Maximite&nbsp;2, from the firmware's source. The board's own list must be the same. A command missing from a build, or one that has crept into a build it should not be in, shows here.</li>
+            <li><strong>Sends each module that applies</strong> by XMODEM, runs it, and reads its lines.</li>
+            <li><strong>Gives the verdict.</strong> Green if every check passed, red if any failed, if a module stopped with an error, or if the board crashed or stopped answering.</li>
+          </ol>
+          <p>There is one more list: the known failures. A fault that has been reported but not yet fixed is listed there with its reason, and does not turn the run red. A failure that is not listed always does. And when a listed test starts to pass, the runner says so and asks for the entry to be removed, so the list cannot quietly grow stale.</p>
+          <div class="note">
+            <p><strong>Pins are opt-in.</strong> A test that drives a pin runs only if the board's profile lists that pin as free. On the Colour Maximite&nbsp;2 the runner refuses outright to drive pin 40, which is the factory-reset pin, or the pins the plug-in WiFi module uses.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tiers">
+      <div class="wrap">
+        <div class="article">
+          <h2>The five tiers</h2>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col">Tier</th><th scope="col">What it tests</th><th scope="col">Needs</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Static</th><td>The keywords of every build, worked out from the source, and the table of services that loadable programs call, which must never change shape.</td><td>No board</td></tr>
+                <tr><th scope="row">Core</th><td>The language and the file system: expressions, strings, variables, arrays, flow, subroutines, errors, files, maths, long strings, timing, printing, the console.</td><td>Any board</td></tr>
+                <tr><th scope="row">Capability</th><td>What only some boards have: graphics, screen modes, sound, pins, PWM, serial, I2C and SPI ports, PIO, flash slots, the library.</td><td>The feature</td></tr>
+                <tr><th scope="row">Native</th><td>The loader and its services, tested from inside by a loadable program written for the purpose, CSUBs, USER modules, and <code>zip</code> and SQLite as they are shipped.</td><td>The loader</td></tr>
+                <tr><th scope="row">Network</th><td>The WEB commands as a client, the loader's sockets, <code>curl</code>, and the board's TFTP server. The runner is the other end of every connection.</td><td>WiFi</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>A sixth step is for a person: a test card on the screen and a tone from the speaker, with a sheet to tick. Whether a picture looks right is not something a serial cable can tell you.</p>
+          <p>The native tier deserves a word. A loadable program reaches the firmware through a table of services: 89 on the PicoMite, 130 on the Colour Maximite&nbsp;2, 82 of them the same on both. The suite has one C program, <code>svctest</code>, that builds unchanged with either firmware's SDK and exercises those services section by section: the console, time, memory, maths, files, video, sound, input, pins and sockets. It then checks the loader itself: that a program linked for the wrong address is moved correctly, that every way of ending is tidied up after, and that a damaged file is refused with the right message.</p>
+          <p>For the network tier the runner starts a small server of its own on the PC. The board connects to it, sends a line and gets it back, receives a block of 1,000 bytes and checks every one, and fetches a file with <code>curl</code>. For TFTP the roles are reversed: the PC writes a file to the board and reads it straight back, eight times over.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="both">
+      <div class="wrap">
+        <div class="article">
+          <h2>One test, two firmwares</h2>
+          <p>The first version of the suite was written on a Pico Computer&nbsp;3, and about a third of its tests were marked as the PicoMite's own. Going through them one at a time on a Colour Maximite&nbsp;2 showed that most were nothing of the kind. The feature was on both machines, and the test had only assumed a detail. Now a module is for one firmware only when the feature really is: block comments and PIO on the PicoMite, for instance.</p>
+          <p>Where the two firmwares do differ, the difference is written into the test, which makes the suite a record of them:</p>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col">What</th><th scope="col">PicoMite</th><th scope="col">Colour Maximite 2</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">The words after <code>RUN "prog.app",</code></th><td>A string expression</td><td>The text as it stands on the line</td></tr>
+                <tr><th scope="row"><code>MM.INFO(EXISTS FILE</code> of a folder</th><td>-1</td><td>0</td></tr>
+                <tr><th scope="row"><code>RGB()</code></th><td>24 bits</td><td>24 bits, with four more above them for transparency</td></tr>
+                <tr><th scope="row">Loading a program without running it</th><td><code>LOAD</code></td><td>No such command: a program is run from its file</td></tr>
+                <tr><th scope="row"><code>MM.INFO(PIN n)</code></th><td>The pin's mode: <code>DOUT</code>, <code>AIN</code>, <code>OFF</code></td><td><code>In Use</code> or <code>Unused</code></td></tr>
+                <tr><th scope="row">Buses and their pins</th><td>Assigned with <code>SETPIN</code></td><td>Fixed</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>One thing turned out not to differ at all. A CSUB compiled for the PicoMite runs unaltered on the Colour Maximite&nbsp;2, and the suite now proves it on every run.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="results">
+      <div class="wrap">
+        <div class="article">
+          <h2>Where it stands</h2>
+          <p>These are the most recent complete runs. Every one is green.</p>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col">Board</th><th scope="col">Firmware</th><th scope="col" class="num">Modules</th><th scope="col" class="num">Checks</th><th scope="col" class="num">Time</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Pico Computer&nbsp;3</th><td>PicoMite V8.00.00RC4</td><td class="num">89</td><td class="num">2,109</td><td class="num">12&nbsp;min 35&nbsp;s</td></tr>
+                <tr><th scope="row">Colour Maximite&nbsp;2&nbsp;G3</th><td>8.00.00RC2</td><td class="num">80</td><td class="num">1,982</td><td class="num">4&nbsp;min 22&nbsp;s</td></tr>
+                <tr><th scope="row">PicoCalc (Pico&nbsp;2&nbsp;W)</th><td>PicoMite V8 in development</td><td class="num">75</td><td class="num">1,919</td><td class="num">8&nbsp;min 35&nbsp;s</td></tr>
+                <tr><th scope="row">WebMite (Pico&nbsp;W)</th><td>PicoMite V8 in development</td><td class="num">71</td><td class="num">1,558</td><td class="num">6&nbsp;min 13&nbsp;s</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note">The counts differ because the boards do: a WebMite on an RP2040 has no display, no sound and no loader, so the tests for those do not apply to it.</p>
+          <p>On the Colour Maximite&nbsp;2 the suite is now the check made before a release, on a G1, a G2 and a G3. On the PicoMite it runs beside the existing tests while the remaining boards are brought in.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="found">
+      <div class="wrap">
+        <div class="article">
+          <h2>What it has found</h2>
+          <p>A test suite earns its keep by finding things. In its first three days this one found the following, most of them fixed within a day:</p>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col">Found</th><th scope="col">Where</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>WEB TCP CLIENT READ</code> lost an answer that arrived before the command was called, such as a server's greeting</th><td>Both</td></tr>
+                <tr><th scope="row">A program file of the wrong length was refused with a misleading message; it is now reported as damaged</th><td>Both</td></tr>
+                <tr><th scope="row"><code>LIBRARY LIST ALL</code> was refused inside a program</th><td>Both</td></tr>
+                <tr><th scope="row">A board that hung during file writes, traced to a routine for the second core running from flash</th><td>PicoMite (PicoCalc)</td></tr>
+                <tr><th scope="row"><code>USER LOAD</code> of a name with no extension failed, and made the next <code>USER LOAD</code> fail too</th><td>PicoMite</td></tr>
+                <tr><th scope="row">One command was in the command table twice on two builds, and <code>LIST FUNCTIONS</code> gave a total one too high</th><td>PicoMite</td></tr>
+                <tr><th scope="row">A USER module that called <code>leave()</code> stopped the board dead</th><td>CMM2</td></tr>
+                <tr><th scope="row"><code>RGB(MAGENTA)</code> was not quite magenta: its blue was 192, not 255</th><td>CMM2</td></tr>
+                <tr><th scope="row">A loadable program started with <code>EXECUTE</code> ended the BASIC program that started it</th><td>CMM2</td></tr>
+                <tr><th scope="row">A line feed was left in the input after a typed line, so <code>INKEY$</code> after <code>INPUT</code> returned it</th><td>CMM2</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>It found two mistakes in the manuals as well: the clock given to <code>PIO INIT MACHINE</code> is in hertz, not kilohertz, and <code>LINE INPUT</code> expands tabs, which its entry did not say.</p>
+          <p>Several of these had been there for a long time. None was found by comparing output with an old copy, because the old copy had the fault in it too.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="gaps">
+      <div class="wrap">
+        <div class="article">
+          <h2>What it does not cover</h2>
+          <p>A green run means that everything tested works. It does not mean that everything is tested, so the suite keeps a ledger: every keyword of a build, and whether a module names it.</p>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col">Build</th><th scope="col" class="num">Keywords</th><th scope="col" class="num">Covered</th><th scope="col" class="num">Not testable by machine</th><th scope="col" class="num">Nothing yet</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Pico Computer&nbsp;3</th><td class="num">348</td><td class="num">234</td><td class="num">29</td><td class="num">85</td></tr>
+                <tr><th scope="row">Colour Maximite&nbsp;2</th><td class="num">314</td><td class="num">219</td><td class="num">21</td><td class="num">74</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>“Not testable by machine” is the honest name for commands that need something attached, such as a sensor, a gamepad or a stepper driver, or a person at the screen, such as the editor. The last column is the work still to do: sprites and the Colour Maximite&nbsp;2's own graphics, CAN, the DAC, 3D and more. Each new module shrinks it, and the ledger shows by how much.</p>
+          <p>The other gap is boards. Six have been run so far, and a seventh is set up and waiting. The plan is a fixed set of eight that between them have every feature of every build, so that no build has to be flashed just to be tested.</p>
+          <p class="back"><a href="/blog/">← All articles</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Peter Mather · mather.host</span>
+      <nav aria-label="Footer">
+        <a href="https://github.com/UKTailwind">GitHub</a>
+        <a href="https://github.com/UKTailwind/mather.host">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js" defer></script>
+</body>
+</html>
