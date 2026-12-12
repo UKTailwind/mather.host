@@ -53,6 +53,8 @@
             <li><b>Minutes, not hours.</b> About 2,000 checks take 4&nbsp;minutes on a Colour Maximite&nbsp;2&nbsp;G3 and 13 on a Pico Computer&nbsp;3. The regression it replaces on the Colour Maximite&nbsp;2 took about two hours a cycle.</li>
           </ul>
 
+          <p>The tests, the runner and the notes on writing a test are on GitHub: <a href="https://github.com/UKTailwind/mmbasic-conformance">UKTailwind/mmbasic-conformance</a>.</p>
+
           <h3>On this page</h3>
           <ol class="toc">
             <li><a href="#why">Why a new suite</a></li>
@@ -88,7 +90,7 @@
       <div class="wrap">
         <div class="article">
           <h2>What a test looks like</h2>
-          <p>A test module is an ordinary BASIC program. Comment lines at its top say what it needs and what it tests, and then it makes its checks with a handful of routines: <code>ct_eq_i</code> compares two integers, <code>ct_eq_s</code> two strings, <code>ct_err</code> checks that the last statement gave an error, and so on. This is the start of the module that tests folders:</p>
+          <p>A test module is an ordinary BASIC program. Comment lines at its top say what it needs and what it tests, and then it makes its checks with a handful of routines: <code>ct_eq_i</code> compares two integers, <code>ct_eq_s</code> two strings, <code>ct_err</code> checks that the last statement gave an error, and so on. This is the start of <a href="https://github.com/UKTailwind/mmbasic-conformance/blob/main/core/fsops.bas">the module that tests folders</a>:</p>
           <figure class="listing">
             <figcaption><span class="file">core/fsops.bas (the beginning, as it runs on a PicoMite)</span></figcaption>
 <pre><code>' REQ: FILE
@@ -261,6 +263,7 @@ ct_err "mkdir of a folder that is there", ""</code></pre>
           </div>
           <p>“Not testable by machine” is the honest name for commands that need something attached, such as a sensor, a gamepad or a stepper driver, or a person at the screen, such as the editor. The last column is the work still to do: sprites and the Colour Maximite&nbsp;2's own graphics, CAN, the DAC, 3D and more. Each new module shrinks it, and the ledger shows by how much.</p>
           <p>The other gap is boards. Six have been run so far, and a seventh is set up and waiting. The plan is a fixed set of eight that between them have every feature of every build, so that no build has to be flashed just to be tested.</p>
+          <p>The suite is on GitHub at <a href="https://github.com/UKTailwind/mmbasic-conformance">UKTailwind/mmbasic-conformance</a>: the modules in <code>core</code>, <code>cap</code>, <code>native</code> and <code>net</code>, the runner <code>mmct.py</code>, and a README on running it and on writing a module of your own.</p>
           <p class="back"><a href="/blog/">← All articles</a></p>
         </div>
       </div>
