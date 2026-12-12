@@ -115,7 +115,7 @@ Use these rather than new ones. Each is in `site.css` unless marked (article).
   `CMM2&nbsp;G3`.
 - Headings in sentence case. Dates in articles as `18 November 2026`, in lists as `25 Nov 2026`, with
   `<time datetime="2026-11-25">`.
-- Pictures: JPEG or PNG (SVG for drawings), with `width`, `height`, `alt` and `loading="lazy"`. Keep them under about
+- Pictures: JPEG or PNG (SVG for drawings, GIF for an animation), with `width`, `height`, `alt` and `loading="lazy"`. Keep them under about
   1200 pixels wide: the CMM2 decodes them on the board, and while it scales a big JPEG down as it decodes it, a big PNG
   is decoded whole (the book's 2800x3960 cover came up as an empty box). Photographs as JPEG.
 
@@ -126,7 +126,8 @@ NetSurf on the CMM2 (as of browser.app from 28 Nov 2026) draws:
 - CSS custom properties, but only the values set on `:root`, `html`, `body` or `*` (not those set for one component);
 - `calc()`, and `clamp()`, `min()` and `max()` made of pixels, `rem` and viewport units;
 - flexbox with `gap`, `justify-content`, wrapping and `flex-grow`; floats; tables; media queries on width;
-- JPEG (progressive too), PNG and SVG pictures; DejaVu fonts (sans, serif, mono), normal and bold, sans italic.
+- JPEG (progressive too), PNG, GIF (animated too: it plays them, as the PC's browsers do) and SVG pictures; DejaVu
+  fonts (sans, serif, mono), normal and bold, sans italic.
 
 It does **not** draw:
 

@@ -142,7 +142,7 @@ MATH CLAMP h(), 0, 1E300, h()  &#x27; the activation: ReLU, negatives made 0</co
           <h2>Draw a digit</h2>
           <p><code>nn_digits.bas</code> is the classic first neural network. Draw a digit in the grid, with the mouse or with the cursor keys and the space bar, and after every stroke the network says which digit it is and how sure it is.</p>
           <figure class="photo">
-            <img src="/blog/neural-networks/digit-9.png" alt="A 9 being drawn in the grid, stroke by stroke, with the bars for the ten digits changing beside it: a 4, then a 7, a 3 and a 0, and at the end a 9, 98 percent sure." width="640" height="384" loading="lazy">
+            <img src="/blog/neural-networks/digit-9.gif" alt="A 9 being drawn in the grid, stroke by stroke, with the bars for the ten digits changing beside it: a 4, then a 7, a 3 and a 0, and at the end a 9, 98 percent sure." width="640" height="384" loading="lazy">
             <figcaption>Drawing a 9: the network's guess changes with every stroke</figcaption>
           </figure>
           <p>Watch it change its mind as the 9 takes shape. A single bar is a 4, a corner a 7, the hook a 3 and the closed loop a 0, each with high confidence, and only when the tail goes down does it become a 9. A network only knows the ten answers it was trained on, so it always picks one of them, sure of itself or not.</p>
