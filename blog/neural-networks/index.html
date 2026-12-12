@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neural networks on the Colour Maximite 2 — mather.host</title>
+  <meta name="description" content="Neural networks come to MMBasic: six new MATH commands, and the NN command that runs networks trained on a PC. What a neural network is and how it leads to AI, and a Colour Maximite 2 reading handwriting, learning XOR and naming what is in a photograph. On the PicoMite too, from RC5.">
+  <meta name="theme-color" content="#1f7a5c">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/article.css">
+  <meta property="og:title" content="Neural networks on the Colour Maximite 2">
+  <meta property="og:description" content="A Colour Maximite 2 reads handwriting, learns XOR and names what is in a photograph, with six new MATH commands and the NN command. What a neural network is, and how it leads to AI.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://mather.host/blog/neural-networks/">
+  <meta property="og:image" content="https://mather.host/blog/neural-networks/tiger.png">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="mather.host home"><span class="prompt">&gt;</span><span>mather<span class="tld">.host</span></span><span class="cursor" aria-hidden="true"></span></a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/picomite/">PicoMite</a>
+        <a href="/pico-computer-3/">Pico Computer 3</a>
+        <a href="/cmm2/">CMM2</a>
+        <a href="/pcb/">PCB Designs</a>
+        <a href="/ai/">AI</a>
+        <a href="/projects/">Projects</a>
+        <a href="/blog/" aria-current="page">Blog</a>
+        <a class="ext" href="https://github.com/UKTailwind">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero compact">
+      <div class="wrap">
+        <p class="eyebrow">// cd /blog/neural-networks</p>
+        <h1>Neural networks on the Colour Maximite&nbsp;2</h1>
+        <p class="lede">Teaching a 1980s-style computer to recognise handwriting, name what is in a photograph, and learn while you watch. MMBasic gets neural networks: six new MATH commands, and the NN command, which runs networks trained on a PC. What a neural network is, how it leads to today's AI, and how to use them on your own machine.</p>
+        <p class="post-meta"><time datetime="2026-12-12">12 December 2026</time><span>CMM2 8.00.00RC3</span><span>PicoMite V8.00.00RC5</span></p>
+      </div>
+    </section>
+
+    <section class="section" id="summary">
+      <div class="wrap">
+        <div class="article">
+          <figure class="photo">
+            <img src="/blog/neural-networks/tiger.png" alt="The Colour Maximite 2's screen: a photograph of a tiger on the left, and on the right MobileNet's five best guesses as bars. The first, tiger, Panthera tigris, is green and 82 percent long; the second, tiger cat, 17 percent; the other three almost nothing." width="800" height="340" loading="lazy">
+            <figcaption>A Colour Maximite&nbsp;2 looking at a photograph of a tiger. MobileNet, which knows a thousand kinds of object, says tiger, 82% sure, and took about a tenth of a second to decide. Nothing was sent to the cloud: the whole network runs on the board.</figcaption>
+          </figure>
+
+          <h2 style="margin-top:1.4em">In short</h2>
+          <ul class="findings">
+            <li><b>Six new MATH commands.</b> SIGMOID, TANH, SOFTMAX, V_OUTER, CONV2D and POOL, with the MATH commands already there, let a BASIC program run, and even train, a neural network of its own.</li>
+            <li><b>The NN command.</b> It runs networks trained on a PC, up to the size of Google's MobileNet, through TinyMaix, a small engine loaded from the SD card.</li>
+            <li><b>Two demonstrations and four networks.</b> A new <code>nn</code> folder in the programs zip: draw a digit and have it read, watch a network learn, and four ready-trained networks for NN.</li>
+            <li><b>In 8.00.00RC3, and on the PicoMite from RC5.</b> The Colour Maximite&nbsp;2 gets all of it in firmware 8.00.00RC3. The PicoMite gets the same MATH commands and the same <code>nn</code> app in its RC5.</li>
+          </ul>
+
+          <h3>On this page</h3>
+          <ol class="toc">
+            <li><a href="#what">What is a neural network?</a></li>
+            <li><a href="#ai">From neurons to AI</a></li>
+            <li><a href="#layer">A layer in MMBasic</a></li>
+            <li><a href="#xor">Watch a network learn</a></li>
+            <li><a href="#digits">Draw a digit</a></li>
+            <li><a href="#nn">Bigger networks: the NN command</a></li>
+            <li><a href="#try">Trying it on the Colour Maximite&nbsp;2</a></li>
+            <li><a href="#picomite">The nn app on the PicoMite, from RC5</a></li>
+            <li><a href="#where">Where to find the programs</a></li>
+            <li><a href="#photo">The program behind the first picture</a></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="what">
+      <div class="wrap">
+        <div class="article">
+          <h2>What is a neural network?</h2>
+          <p>Start with one artificial neuron. It takes some numbers in, multiplies each by a <em>weight</em>, adds them up with a <em>bias</em>, and passes the total through a simple function, its <em>activation</em>, which decides how strongly it fires. That is all: a weighted sum and a squash.</p>
+          <p>Put a few dozen neurons side by side and you have a <em>layer</em>. Feed one layer's outputs into the next and you have a <em>network</em>. A network that recognises handwritten digits, for example, takes the 784 pixels of a 28 by 28 picture as its inputs, passes them through a layer of 64 neurons, and ends in a layer of 10, one for each digit. The digit whose neuron fires hardest is its answer.</p>
+          <p>The clever part is that nobody writes the weights. They are <em>learned</em>. The network is shown thousands of examples with the right answers, and after each one its error is measured and every weight is nudged a little in the direction that would have made the error smaller. Working out those directions for every weight in every layer is called <em>backpropagation</em>; the nudging is <em>gradient descent</em>. Repeat it a few hundred thousand times and the weights settle into values that do the job, including on examples the network has never seen.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="ai">
+      <div class="wrap">
+        <div class="article">
+          <h2>From neurons to AI</h2>
+          <p>The idea is old. Frank Rosenblatt built his Perceptron, a single layer of these neurons, in 1958. Backpropagation, the way to train several layers at once, was popularised by Rumelhart, Hinton and Williams in 1986, and by 1998 Yann LeCun's networks were reading the handwritten digits on bank cheques, trained on the MNIST digits that the demonstration below uses.</p>
+          <p>What changed in the 2010s was scale. With far more data and far faster hardware, networks with many layers (<em>deep learning</em>) began to beat every other method at recognising pictures, from 2012 onwards, then speech, then translation. The large language models behind today's AI chatbots are neural networks too: much bigger, with billions of weights and some cleverer wiring (the <em>transformer</em>, from 2017), but built from the same pieces. Multiply inputs by weights, add them up, apply a simple function, and do it again, layer after layer.</p>
+          <p>So the networks here are tiny, but they are the real thing: the same arithmetic as the systems in the news, small enough to read, run and even train on a Colour Maximite&nbsp;2.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="layer">
+      <div class="wrap">
+        <div class="article">
+          <h2>A layer in MMBasic</h2>
+          <p>MMBasic's MATH command already had most of what a layer needs. MATH V_MULT multiplies the inputs by the weights, MATH C_ADD adds the biases, and an activation finishes the job:</p>
+          <figure class="listing">
+            <figcaption><span class="file">One layer: 784 inputs, 64 outputs</span></figcaption>
+<pre><code>DIM w(783, 63), b(63)          &#x27; the weights (inputs, outputs) and the biases
+DIM x(783), h(63)              &#x27; the inputs and the outputs
+MATH V_MULT w(), x(), h()      &#x27; each output the sum of the inputs times their weights
+MATH C_ADD h(), b(), h()       &#x27; plus its bias
+MATH CLAMP h(), 0, 1E300, h()  &#x27; the activation: ReLU, negatives made 0</code></pre>
+          </figure>
+          <p>The new commands add the other common activations (MATH SIGMOID, TANH and SOFTMAX), MATH V_OUTER for training, and MATH CONV2D and POOL for the convolution layers that networks which look at pictures use. They all run in the firmware at full speed: a whole 784-64-10 network takes 7&nbsp;ms.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="xor">
+      <div class="wrap">
+        <div class="article">
+          <h2>Watch a network learn</h2>
+          <p><code>nn_xor.bas</code> shows learning as it happens. Its network has two inputs, four hidden neurons and one output, and it has to learn XOR: the answer is 1 when exactly one of the inputs is 1. That sounds trivial, but no single neuron can do it, because no straight line separates the 1s from the 0s. It takes a hidden layer, which is exactly why multi-layer networks matter.</p>
+          <p>The square is the network's answer for every pair of inputs from 0 to 1: blue for 0 and yellow for 1. The four circles at its corners are the four examples it learns from, each filled with the answer it should give. Here it is after 0, 200, 450 and 1,500 rounds of training:</p>
+          <figure class="photo">
+            <img src="/blog/neural-networks/xor-stages.png" alt="Four squares. After 0 rounds, an even grey-blue wash with a sliver of yellow in one corner. After 200, mostly olive with a blue corner. After 450, a broad yellow diagonal band with blue at two corners. After 1,500, a clean yellow band from top left to bottom right, blue in the other two corners." width="740" height="764" loading="lazy">
+            <figcaption>The network's answer after 0, 200, 450 and 1,500 rounds (left to right, top to bottom)</figcaption>
+          </figure>
+          <p>At the start its weights are arbitrary and its answer is a vague wash. After 200 rounds one corner is coming right; by 450 its error is falling fast and the diagonal band is appearing; and by round 1,500 it has carved out the band that is XOR, its four answers within 0.04 of the right ones:</p>
+          <figure class="photo">
+            <img src="/blog/neural-networks/xor-learned.png" alt="The finished screen: the learned square on the left, and on the right the error curve, high at first, falling steeply about a third of the way along and then flat, with the network's four answers printed below it: 0.029, 0.969, 0.969 and 0.034." width="800" height="520" loading="lazy">
+            <figcaption>Round 1,500: XOR learned, with its error falling on the right</figcaption>
+          </figure>
+          <p>The training is written in BASIC: each round works out the output's error, passes it back through the network with MATH M_TRANSPOSE and V_MULT, and nudges every weight with MATH V_OUTER and C_ADD. All 1,500 rounds of the four examples take about seven seconds, drawing included.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="digits">
+      <div class="wrap">
+        <div class="article">
+          <h2>Draw a digit</h2>
+          <p><code>nn_digits.bas</code> is the classic first neural network. Draw a digit in the grid, with the mouse or with the cursor keys and the space bar, and after every stroke the network says which digit it is and how sure it is.</p>
+          <figure class="photo">
+            <img src="/blog/neural-networks/digit-9.png" alt="A 9 being drawn in the grid, stroke by stroke, with the bars for the ten digits changing beside it: a 4, then a 7, a 3 and a 0, and at the end a 9, 98 percent sure." width="640" height="384" loading="lazy">
+            <figcaption>Drawing a 9: the network's guess changes with every stroke</figcaption>
+          </figure>
+          <p>Watch it change its mind as the 9 takes shape. A single bar is a 4, a corner a 7, the hook a 3 and the closed loop a 0, each with high confidence, and only when the tail goes down does it become a 9. A network only knows the ten answers it was trained on, so it always picks one of them, sure of itself or not.</p>
+          <p>Its network has 784 inputs, 64 hidden neurons and 10 outputs: 50,890 weights in all. They were trained on a PC with Python on MNIST's 60,000 handwritten digits, and get 97% of MNIST's 10,000 test digits right. The program reads them from a file in 0.3 seconds, as binary numbers straight into a BASIC array.</p>
+          <p>Before the network sees your drawing, the program does what was done to the MNIST digits: it scales the digit so that its larger side is 20 pixels, and moves it so that its centre of mass is in the middle. So you can draw it any size, anywhere in the grid.</p>
+          <figure class="photo">
+            <img src="/blog/neural-networks/digit-2.png" alt="A 2 drawn large in the grid, and the bar for 2 green and full length: It's a 2, 99%" width="800" height="520" loading="lazy">
+            <figcaption>A 2: 99% sure</figcaption>
+          </figure>
+          <figure class="photo">
+            <img src="/blog/neural-networks/digit-5.png" alt="A 5 drawn in the grid, and the bar for 5 green and full length: It's a 5, 100%" width="800" height="520" loading="lazy">
+            <figcaption>A 5: 100% sure</figcaption>
+          </figure>
+          <p>The whole thing is plain MMBasic with the MATH command. It needs no new firmware at all: it runs on 8.00.00RC2 as it is.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="nn">
+      <div class="wrap">
+        <div class="article">
+          <h2>Bigger networks: the NN command</h2>
+          <p>Networks that look at photographs have millions of calculations and hundreds of thousands of weights, held as 8-bit numbers rather than BASIC's 64-bit ones. For those there is the NN command. It loads the module <code>A:/nn/nn.mod</code> from the SD card, an engine called <a href="https://github.com/sipeed/TinyMaix">TinyMaix</a> from Sipeed, which runs networks trained with Keras and TensorFlow on a PC and converted with TinyMaix's own tool.</p>
+          <figure class="listing">
+            <figcaption><span class="file">Naming what is in a photograph</span></figcaption>
+<pre><code>DIM INTEGER w, h, c, n, best
+DIM pr
+NN OPEN &quot;A:/nn/models/mbnet128.tmdl&quot;   &#x27; MobileNet: 1,000 kinds of object
+NN INFO w, h, c, n                     &#x27; its input: 128 x 128 x 3, and 1,000 outputs
+DIM p(n - 1)
+NN RUN PICTURE &quot;A:/photos/cat.jpg&quot;, p()
+pr = MATH(MAX p(), best)              &#x27; the largest output, and its index
+PRINT &quot;class&quot;; best; &quot;, probability&quot;; pr
+NN CLOSE</code></pre>
+          </figure>
+          <p>NN RUN takes its input from a BASIC array, from an area of the screen (NN RUN SCREEN) or straight from a JPEG or PNG file (NN RUN PICTURE), which it scales to the size the network was trained on. The screen at the top of this page is <code>nn_photo.bas</code>, a short program that does exactly that and shows the five best guesses.</p>
+          <p>The networks in the <code>nn</code> folder, and how long NN RUN takes on a Generation&nbsp;2 or&nbsp;3:</p>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col">Network</th><th scope="col">What it does</th><th scope="col">Input</th><th scope="col" class="num">Time</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">mnist</th><td>Names a handwritten digit</td><td>28&nbsp;x&nbsp;28 grey</td><td class="num">0.3&nbsp;ms</td></tr>
+                <tr><th scope="row">cifar10</th><td>Names one of ten kinds of thing: an aeroplane, a car, a bird, a cat, a deer, a dog, a frog, a horse, a ship or a lorry</td><td>32&nbsp;x&nbsp;32 colour</td><td class="num">23&nbsp;ms</td></tr>
+                <tr><th scope="row">vww96</th><td>Says whether there is a person in the picture</td><td>96&nbsp;x&nbsp;96 colour</td><td class="num">71&nbsp;ms</td></tr>
+                <tr><th scope="row">mbnet128</th><td>MobileNet: names one of 1,000 kinds of object</td><td>128&nbsp;x&nbsp;128 colour</td><td class="num">106&nbsp;ms</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>A Generation&nbsp;1, at 400&nbsp;MHz, takes about a third longer (138&nbsp;ms for MobileNet), and has memory enough for all of them: MobileNet takes 645&nbsp;KB of it. On every board the results are the same, to the last bit, as the same network gives on a PC.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="try">
+      <div class="wrap">
+        <div class="article">
+          <h2>Trying it on the Colour Maximite&nbsp;2</h2>
+          <ol>
+            <li>Update to firmware 8.00.00RC3 or later.</li>
+            <li>Copy the <code>nn</code> folder from the programs zip, <code>CMM2_Programs_8.00.00RC3.zip</code>, to the root of the SD card.</li>
+            <li>Run the demonstrations:</li>
+          </ol>
+<pre><code>CHDIR "A:/nn"
+RUN "nn_digits.bas"
+RUN "nn_xor.bas"</code></pre>
+          <p><code>nn_photo.bas</code>, the program behind the first picture, is not in the folder: it is <a href="#photo">at the end of this page</a>, to copy or download. Put it in <code>A:/nn</code> and give it a JPEG about 224 pixels square, its name not in quotes: <code>RUN "nn_photo", A:/photos/cat.jpg</code>.</p>
+          <p>To run a network of your own with NN, train it on a PC with Keras, convert it to an 8-bit TensorFlow Lite file, and then to a <code>.tmdl</code> file with TinyMaix's <code>tflite2tmdl</code>. <a href="https://github.com/sipeed/TinyMaix">TinyMaix's documentation</a> describes both steps.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="picomite">
+      <div class="wrap">
+        <div class="article">
+          <h2>The nn app on the PicoMite, from RC5</h2>
+          <p>PicoMite firmware RC5 brings the whole <code>nn</code> app to the PicoMite, not just the six MATH commands. Its programs zip has the same <code>nn</code> folder, which goes at <code>B:/nn</code> on the SD card, with the same two demonstrations and the same four networks:</p>
+          <ul>
+            <li><strong><code>nn_xor.bas</code></strong> learns XOR exactly as above, with the same code, on any PicoMite with a screen.</li>
+            <li><strong><code>nn_digits.bas</code></strong> recognises your drawings, 197 of its 200 test digits right as on the Colour Maximite&nbsp;2. Its network takes about 400&nbsp;KB, so it needs a board with PSRAM.</li>
+            <li><strong><code>nn.mod</code></strong>, TinyMaix's engine, runs the four networks as a USER module, and gives the same answers, to the last bit, as on a PC and on the Colour Maximite&nbsp;2. The PicoMite has no NN command: USER LOAD loads the engine and USER MODEL opens a network.</li>
+          </ul>
+          <figure class="listing">
+            <figcaption><span class="file">The same on the PicoMite</span></figcaption>
+<pre><code>DIM INTEGER w, h, c, n, best
+DIM pr
+USER LOAD &quot;B:/nn/nn&quot;
+USER MODEL &quot;B:/nn/models/mbnet128.tmdl&quot;
+USER INFO w, h, c, n
+DIM x(c - 1, w - 1, h - 1), y(n - 1)
+&#x27; ... the picture&#x27;s pixels into x(), red, green and blue each from 0 to 1
+USER RUN x(), y()
+pr = MATH(MAX y(), best)
+USER CLOSE</code></pre>
+          </figure>
+          <p>On the PicoMite a network takes its input from an array only: there is no RUN SCREEN or RUN PICTURE yet. The PicoMite App User Guide shows a program that reads a photograph's pixels from the screen into the array.</p>
+          <p><code>nn.mod</code> and <code>nn_digits.bas</code> run on the boards with PSRAM: the PicoMitePC3 firmware (the Pico Computer&nbsp;3, the Pico Computer&nbsp;2 and the Olimex RP2350pc), the PicoMiteHDMIUSB firmware on a board with PSRAM enabled, and the PicoMitePicoCalc firmware. On a VGA or HDMI screen the demonstrations use MODE&nbsp;3. A Pico Computer&nbsp;3, at 315&nbsp;MHz, against a Colour Maximite&nbsp;2&nbsp;G3:</p>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col"></th><th scope="col" class="num">Pico Computer&nbsp;3</th><th scope="col" class="num">Colour Maximite&nbsp;2</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">nn_xor: 1,500 rounds, drawing included</th><td class="num">16&nbsp;s</td><td class="num">6.9&nbsp;s</td></tr>
+                <tr><th scope="row">nn_digits: a drawing recognised</th><td class="num">0.21&nbsp;s</td><td class="num">0.09&nbsp;s</td></tr>
+                <tr><th scope="row">MobileNet: a picture named</th><td class="num">357&nbsp;ms</td><td class="num">106&nbsp;ms</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="where">
+      <div class="wrap">
+        <div class="article">
+          <h2>Where to find the programs</h2>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col">What</th><th scope="col">Where</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">The firmware and the programs zip, <code>CMM2_Programs_8.00.00RC3.zip</code>, with the <code>nn</code> folder</th><td><a href="https://github.com/UKTailwind/CMM2V1.5/releases">The Colour Maximite&nbsp;2's releases</a> on GitHub</td></tr>
+                <tr><th scope="row">How to use the programs: the chapter Neural Networks</th><td><a href="https://github.com/UKTailwind/CMM2V1.5/blob/main/docs/apps/Colour_Maximite_2_App_User_Guide.pdf">The Colour Maximite&nbsp;2 App User Guide</a></td></tr>
+                <tr><th scope="row">Writing your own networks: a layer in BASIC, loading weights, training with MATH V_OUTER, convolution and pooling, and the NN command in full</th><td>The chapter Neural Networks of <a href="https://github.com/UKTailwind/CMM2V1.5/blob/main/docs/manual/Colour_Maximite_2_User_Manual.pdf">the Colour Maximite&nbsp;2 User Manual</a></td></tr>
+                <tr><th scope="row">The programs' source: the demonstrations, <code>train_digits.py</code>, which trains the digits network, and <code>nnmod.c</code>, the engine's module</th><td><a href="https://github.com/UKTailwind/CMM2V1.5/tree/main/apps/nn">apps/nn</a> in the Colour Maximite&nbsp;2's repository</td></tr>
+                <tr><th scope="row">The PicoMite's <code>nn</code> folder, from RC5</th><td>The PicoMite's programs zip, posted with its firmware</td></tr>
+                <tr><th scope="row">The PicoMite's source and its App User Guide</th><td><a href="https://github.com/UKTailwind/PicoMite/tree/main/apps/nn">apps/nn</a> and <a href="https://github.com/UKTailwind/PicoMite/blob/main/docs/PicoMite_App_User_Guide.md">the App User Guide</a> in the PicoMite's repository</td></tr>
+                <tr><th scope="row">TinyMaix and its tools</th><td><a href="https://github.com/sipeed/TinyMaix">sipeed/TinyMaix</a> on GitHub</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="photo">
+      <div class="wrap">
+        <div class="article">
+          <h2>The program behind the first picture</h2>
+          <p><code>nn_photo.bas</code> shows a photograph and MobileNet's five best guesses. Every screenshot on this page was taken on the Colour Maximite&nbsp;2 itself, with SAVE PNG.</p>
+          <figure class="listing">
+            <figcaption><span class="file">nn_photo.bas</span><a class="dl" href="nn_photo.bas" download>Download</a></figcaption>
+<pre><code>&#x27; nn_photo.bas - what does the network see? A JPEG shown on the screen with MobileNet&#x27;s five best guesses.
+&#x27;
+&#x27; MobileNet v1 (0.25, 128 x 128) knows 1,000 kinds of object. NN RUN PICTURE decodes the file, scales it to
+&#x27; 128 x 128 and runs the network; the five largest outputs are its five best guesses, named from mbnet128.txt.
+&#x27; RUN &quot;nn_photo&quot;, file$ [, SHOT]   (a JPEG about 224 pixels square, the file&#x27;s name not in quotes; SHOT saves the
+&#x27; screen as A:/nn/nn_photo.png). Needs the NN command (8.00.00RC3) and the nn folder in A:/nn.
+Option Explicit
+Option Base 0
+Dim integer w, h, c, n, i, k, best(4), x0, y0, bw
+Dim f$, t, p(4), shot
+Dim out(999), tmp(999)
+Dim lab$(999)                            &#x27; ImageNet&#x27;s names, a line each
+
+f$ = Field$(MM.CmdLine$, 1, &quot;,&quot;)
+If f$ = &quot;&quot; Then Print &quot;Give it a photograph: RUN &quot; + Chr$(34) + &quot;nn_photo&quot; + Chr$(34) + &quot;, A:/photos/cat.jpg&quot; : End
+shot = UCase$(Field$(MM.CmdLine$, 2, &quot;,&quot;)) = &quot;SHOT&quot;
+NN OPEN &quot;A:/nn/models/mbnet128.tmdl&quot;
+NN INFO w, h, c, n
+Open &quot;A:/nn/models/mbnet128.txt&quot; For Input As #1
+For i = 0 To n - 1 : Line Input #1, lab$(i) : Next
+Close #1
+
+t = Timer
+NN RUN PICTURE f$, out()
+t = Timer - t
+
+&#x27; the five largest outputs
+Math Scale out(), 1, tmp()
+For k = 0 To 4
+  p(k) = Math(Max tmp(), i)
+  best(k) = i : tmp(i) = -1
+Next
+
+Mode 1, 16
+CLS
+Text 20, 14, &quot;What does the network see?&quot;, &quot;LT&quot;, 1, 2, RGB(WHITE)
+Load Jpg f$, 20, 60
+x0 = 280 : y0 = 70 : bw = MM.HRES - x0 - 40
+Text x0, y0 - 6, &quot;MobileNet&#x27;s five best guesses&quot;, &quot;LB&quot;, 1, 1, RGB(GRAY)
+For k = 0 To 4
+  Text x0, y0 + k * 44 + 4, Left$(lab$(best(k)), 56), &quot;LT&quot;, 1, 1, Choice(k = 0, RGB(GREEN), RGB(WHITE))
+  Box x0, y0 + k * 44 + 20, bw, 14, 1, RGB(GRAY), RGB(BLACK)
+  Box x0, y0 + k * 44 + 20, Max(2, p(k) * bw), 14, 1, Choice(k = 0, RGB(GREEN), RGB(CERULEAN)), Choice(k = 0, RGB(GREEN), RGB(CERULEAN))
+  Text x0 + bw + 6, y0 + k * 44 + 20, Str$(Int(p(k) * 100 + 0.5)) + &quot;%&quot;
+Next
+Text 20, 300, &quot;NN RUN PICTURE: decoded, scaled to 128 x 128 and run in &quot; + Str$(Int(t)) + &quot; ms&quot;, &quot;LT&quot;, 1, 1, RGB(GRAY)
+NN TIME t
+Text 20, 316, &quot;The network alone: &quot; + Str$(t, 0, 1) + &quot; ms on a Colour Maximite 2&quot;, &quot;LT&quot;, 1, 1, RGB(GRAY)
+NN CLOSE
+If shot Then Save Png &quot;A:/nn/nn_photo.png&quot;, 0, 0, MM.HRES, 340</code></pre>
+          </figure>
+          <h3>Credits</h3>
+          <p>The NN command's engine is TinyMaix, by Sipeed (Apache License 2.0), and the four example networks and the tiger photograph come from its examples; mbnet128 is Google's MobileNet v1 at a quarter of its full width. <code>nn_digits.bas</code>'s network is trained on the MNIST database of handwritten digits by Yann LeCun, Corinna Cortes and Christopher J.C. Burges (Creative Commons Attribution-Share Alike 3.0).</p>
+          <p class="back"><a href="/blog/">← All articles</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Peter Mather · mather.host</span>
+      <nav aria-label="Footer">
+        <a href="https://github.com/UKTailwind">GitHub</a>
+        <a href="https://github.com/UKTailwind/mather.host">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js" defer></script>
+</body>
+</html>
