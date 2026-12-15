@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A local AI server from a second-hand workstation — mather.host</title>
+  <meta name="description" content="A private AI coding assistant from a second-hand Lenovo ThinkStation P520 and used graphics cards: choosing cheap GPUs, Ubuntu Server, Ollama, llama.cpp and llama-swap, using it from VS Code&#x27;s Copilot and a browser, and which open models get real embedded C changes right.">
+  <meta name="theme-color" content="#1f7a5c">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/article.css">
+  <meta property="og:title" content="A local AI server from a second-hand workstation">
+  <meta property="og:description" content="An old workstation, second-hand graphics cards and free software as a private coding assistant, used over the network from VS Code and a browser. Which cheap GPUs to buy, how to set it up, and which open models get real code changes right.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://mather.host/blog/local-ai/">
+  <meta property="og:image" content="https://mather.host/blog/local-ai/architecture.png">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="mather.host home"><span class="prompt">&gt;</span><span>mather<span class="tld">.host</span></span><span class="cursor" aria-hidden="true"></span></a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/picomite/">PicoMite</a>
+        <a href="/pico-computer-3/">Pico Computer 3</a>
+        <a href="/cmm2/">CMM2</a>
+        <a href="/pcb/">PCB Designs</a>
+        <a href="/ai/">AI</a>
+        <a href="/projects/">Projects</a>
+        <a href="/blog/" aria-current="page">Blog</a>
+        <a class="ext" href="https://github.com/UKTailwind">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero compact">
+      <div class="wrap">
+        <p class="eyebrow">// cd /blog/local-ai</p>
+        <h1>A local AI server from a second-hand workstation</h1>
+        <p class="lede">How an old office workstation, second-hand graphics cards and free software became a private coding assistant, used from the PC on my desk.</p>
+        <p class="post-meta"><time datetime="2026-12-15">15 December 2026</time><span>Ubuntu Server 26.04 LTS</span><span>llama.cpp, Ollama and llama-swap</span></p>
+      </div>
+    </section>
+
+    <section class="section" id="summary">
+      <div class="wrap">
+        <div class="article">
+          <p>AI coding assistants are useful, but the good ones live in the cloud. Every question and every file you show them leaves your machine, and the subscriptions add up. The open models you can run yourself have improved a long way, but they want a graphics card with plenty of memory, and most desks don't have one.</p>
+          <p>There's another way to do it. Put the GPU in a separate box: an old workstation in a corner, with no screen or keyboard. Your everyday PC stays as it is, quiet and cool, and asks the box over the network whenever it needs a model. That's what this post describes, from buying the machine to having VS&nbsp;Code's agent fetch an example from GitHub, change it and build it, with every token produced on hardware I own.</p>
+          <p>None of it is exotic. The machine is a 2019 Lenovo workstation of the kind companies retire by the thousand, the cards are second-hand, and all the software is free.</p>
+          <h2 style="margin-top:1.4em">In short</h2>
+          <ul class="findings">
+            <li><b>An old workstation makes a good host.</b> A second-hand Lenovo ThinkStation&nbsp;P520 costs about £250–500, has two full-length x16 slots, a 900&nbsp;W supply and eight memory slots, and reads its 128&nbsp;GB at 84&nbsp;GB/s.</li>
+            <li><b>Cheap cards will do.</b> Two used RTX&nbsp;3060 12&nbsp;GB cards give 24&nbsp;GB for about £400–600. Avoid Pascal (GTX&nbsp;10-series, Tesla&nbsp;P40/P100): current drivers and CUDA have left it behind.</li>
+            <li><b>One address, used from your PC.</b> llama-swap serves every model. VS&nbsp;Code's Copilot and a browser chat use it over the network, while the agent's tools and internet access stay on your PC.</li>
+            <li><b>Dense models are the most reliable.</b> Gemma&nbsp;4 31B passed 17 of 18 real-work tests and Qwen&nbsp;3.8 27B 16; the faster mixture-of-experts models 10 to 13.</li>
+          </ul>
+
+          <h3>On this page</h3>
+          <ol class="toc">
+            <li><a href="#host">Why an old workstation?</a></li>
+            <li><a href="#cards">Choosing graphics cards on a budget</a></li>
+            <li><a href="#software">The software</a></li>
+            <li><a href="#vscode">Using it from VS&nbsp;Code</a></li>
+            <li><a href="#models">Which models work?</a></li>
+            <li><a href="#costs">What it costs</a></li>
+            <li><a href="#gotchas">Gotchas, all in one place</a></li>
+            <li><a href="#verdict">Was it worth it?</a></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="host">
+      <div class="wrap">
+        <div class="article">
+          <h2>Why an old workstation?</h2>
+          <p>Running language models comes down to two things: how much fast memory you have, and how quickly it can be read. Models write in <em>tokens</em>, pieces of words about three-quarters of a word long, and every token means reading the model's active weights once. So a model that fits in the graphics card's memory runs quickly. One that doesn't spills into the computer's main memory, and slows to the speed of that memory.</p>
+          <p>That makes the host machine matter more than you might expect. It needs room and power for one or two graphics cards, enough PCIe lanes to give them proper slots, and plenty of reasonably fast main memory for the models that won't fit on the cards. Ordinary desktops struggle with the last two: they have one full-speed slot and two memory channels.</p>
+          <p>The <strong>Lenovo ThinkStation&nbsp;P520</strong> is a good example of the alternative, and there are plenty about:</p>
+          <ul>
+          <li><strong>About £250–500 second-hand</strong>, depending on processor and memory. The Xeon W-2100 and W-2200 processors it takes are cheap too.</li>
+          <li><strong>48 PCIe lanes from the processor</strong> and two full-length x16 slots, so two graphics cards each get a proper slot.</li>
+          <li><strong>Eight memory slots and four memory channels.</strong> It uses ordinary DDR4 server memory (registered ECC), which is still the cheapest way to a lot of RAM. Used 32&nbsp;GB modules start at about £25 for the slower speeds and run to £100–190 for 2933&nbsp;MT/s. Prices rose through 2026 with the memory shortage, but nothing else gets you to 128&nbsp;GB as cheaply.</li>
+          <li><strong>A 690&nbsp;W or 900&nbsp;W power supply</strong> with two graphics-card power leads, and cooling designed for workstation cards. Lenovo validates two double-width cards on the 900&nbsp;W version.</li>
+          </ul>
+          <p>Mine has a 12-core Xeon W-2265 and 128&nbsp;GB of DDR4-2933 across all four channels. Intel's Memory Latency Checker measures <strong>84&nbsp;GB/s</strong> reading from it, more than a typical new desktop manages with two channels. The HP Z4&nbsp;G4 and Dell Precision&nbsp;5820 use the same processor family and make sense for the same reasons.</p>
+          <p>The catch is that the slots are PCIe 3.0, half the speed of PCIe 4.0. That slows down loading a model, and some work when a model spills into main memory, but once a model is on the card it makes almost no difference.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="cards">
+      <div class="wrap">
+        <div class="article">
+          <h2>Choosing graphics cards on a budget</h2>
+          <p>What matters, in order:</p>
+          <ol>
+          <li><strong>Memory on the card (VRAM).</strong> It decides which models fit. 12&nbsp;GB is a sensible minimum, and 24&nbsp;GB or more across one or two cards lets you run the best models that fit on consumer hardware.</li>
+          <li><strong>Memory bandwidth.</strong> It decides how fast the card writes, because every token reads the model's active weights.</li>
+          <li><strong>A supported generation.</strong> For NVIDIA cards that means Turing (RTX 20-series) or newer. <strong>Avoid Pascal</strong>: GTX&nbsp;10-series and Tesla&nbsp;P40/P100 cards look like bargains, but NVIDIA's 580 driver series is the last to support them, and CUDA 13 has dropped them. I started with a GTX&nbsp;1080, got it working and then took it out again, because it would have held everything else back.</li>
+          </ol>
+          <p>Some options, with UK prices seen in late 2026. They've risen this year, so check eBay's sold listings before buying:</p>
+          <div class="table-wrap">
+          <table class="data wrap-first">
+          <thead>
+          <tr>
+          <th scope="col">Card</th>
+          <th scope="col">VRAM</th>
+          <th scope="col">Bandwidth</th>
+          <th scope="col">Power</th>
+          <th scope="col">Approximate price</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr>
+          <th scope="row">RTX&nbsp;3060 12&nbsp;GB</th>
+          <td>12&nbsp;GB</td>
+          <td>360&nbsp;GB/s</td>
+          <td>170&nbsp;W, one 8-pin</td>
+          <td>£200–300 used</td>
+          </tr>
+          <tr>
+          <th scope="row">RTX&nbsp;A2000 12&nbsp;GB</th>
+          <td>12&nbsp;GB</td>
+          <td>288&nbsp;GB/s</td>
+          <td>70&nbsp;W from the slot, low profile</td>
+          <td>about £440 used from dealers (£500–650 new)</td>
+          </tr>
+          <tr>
+          <th scope="row">RTX&nbsp;5060 Ti 16&nbsp;GB</th>
+          <td>16&nbsp;GB</td>
+          <td>448&nbsp;GB/s</td>
+          <td>180&nbsp;W</td>
+          <td>launched at £399 new</td>
+          </tr>
+          <tr>
+          <th scope="row">RTX&nbsp;A4000 16&nbsp;GB</th>
+          <td>16&nbsp;GB</td>
+          <td>448&nbsp;GB/s</td>
+          <td>140&nbsp;W, single slot</td>
+          <td>£750–900 used</td>
+          </tr>
+          <tr>
+          <th scope="row">RTX&nbsp;3090 24&nbsp;GB</th>
+          <td>24&nbsp;GB</td>
+          <td>936&nbsp;GB/s</td>
+          <td>350&nbsp;W, two 8-pin</td>
+          <td>£800–1,000 used</td>
+          </tr>
+          </tbody>
+          </table>
+          </div>
+          <p>The cards in this build are two second-hand workstation cards: an <strong>RTX&nbsp;A4000 (16&nbsp;GB)</strong> and an <strong>RTX&nbsp;A2000 (12&nbsp;GB)</strong>, 28&nbsp;GB in all. You don't need these exact cards. <strong>Two RTX&nbsp;3060 12&nbsp;GB cards give 24&nbsp;GB for roughly £400–600</strong> with similar bandwidth. That's enough to hold Gemma&nbsp;4 26B, Qwen&nbsp;3.8 27B and Gemma&nbsp;4 31B entirely on the cards (the 31B with a little less context), while the bigger models run partly from main memory, as they did here. Two A2000s are the quiet alternative: 24&nbsp;GB using 140&nbsp;W in all, with no power cables. But at around £440 each they cost more than a pair of 3060s, and they're slower, because each card is held back by its 70&nbsp;W limit. A single 12&nbsp;GB card is a good start, because the best models for small cards are "mixture of experts" designs that cope well with spilling into main memory. That's where the P520's 128&nbsp;GB earns its keep. Check that gaming cards are no more than two slots thick if you want two of them. With the A2000, make sure it's the 12&nbsp;GB version. The 6&nbsp;GB card looks identical and sells for around £300, so a cheap listing is often the smaller one.</p>
+          <p>AMD and Intel cards also run these models, through Vulkan or ROCm, and some are cheaper per gigabyte. I haven't tested them here, and some tools are NVIDIA-only.</p>
+          <h3>Two cards: what to expect</h3>
+          <p>Two cards hold a model between them by splitting its layers, so each word passes through the first card's layers and then the second's. <strong>They take turns rather than working together</strong>, and the slower card sets the pace. Watching a 27B model run made this obvious. The A2000 was busy 57–69% of the time and sitting on its 70&nbsp;W power limit, with its clock pulled down to 1.1–1.4&nbsp;GHz. The faster A4000 was busy only 29–35% of the time, waiting for it.</p>
+          <p>So <strong>a model that fits on one card should stay on one card.</strong> A small model split across both cards ran 25% slower than on the A4000 alone. Two cards are for models too big for either.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="software">
+      <div class="wrap">
+        <div class="article">
+          <h2>The software</h2>
+          <p>Everything here is free, and nothing needs the cloud once the models are downloaded. This is how the pieces fit together, and the rest of this section takes them in turn:</p>
+          <figure class="photo">
+          <a href="/blog/local-ai/architecture.png"><img src="/blog/local-ai/architecture.png" alt="A diagram in two halves joined by the home network. On the left, your everyday PC: a web browser and VS Code with Copilot, whose tools (web fetch, git, gh, builds and GitHub&#x27;s MCP server) run on the PC and reach the internet and GitHub through it. On the right, the old workstation running Ubuntu Server with no screen: llama-swap on port 8090 receives the requests and starts either llama.cpp (gpt-oss 20B on one card, gpt-oss 120B with its experts in RAM) or Ollama on port 11434 (Gemma 4 and Qwen 3.8 with their draft models), both reading one store of model files, above the NVIDIA driver, a 16 GB card, a 12 GB card and 128 GB of RAM. A dashed SSH line runs from the PC to the workstation for setting it up." width="1200" height="734" loading="lazy"></a>
+          <figcaption>VS&nbsp;Code and a browser on your PC send requests over the home network to llama-swap on the workstation, which starts llama.cpp or Ollama on the graphics cards. The agent's tools, and its internet access, stay on your PC. The picture opens full size.</figcaption>
+          </figure>
+          <h3>Ubuntu Server, with no screen</h3>
+          <p>The workstation runs <strong>Ubuntu Server 26.04 LTS</strong> with no desktop, so the graphics cards' memory goes to models. You need a monitor and keyboard to install it. After that it sits headless and everything is done over SSH from the PC on your desk. In the installer:</p>
+          <ul>
+          <li><strong>Tick "Install OpenSSH server".</strong></li>
+          <li><strong>Skip the snaps</strong>, especially Docker. The snap version doesn't work well with NVIDIA's container tools.</li>
+          <li><strong>Check the storage layout.</strong> Ubuntu Server gave the system only 100&nbsp;GB of a 1&nbsp;TB drive by default. Models are 15–65&nbsp;GB each, so either edit the volume size during install or extend it afterwards:</li>
+          </ul>
+          <figure class="listing">
+          <figcaption><span class="file">Use the whole drive</span></figcaption>
+          <pre><code>sudo lvextend -r -l +100%FREE /dev/ubuntu-vg/ubuntu-lv
+          </code></pre>
+          </figure>
+          <p>Windows has an SSH client built in. Make a key for the server, copy it across once, then switch password logins off so the key is the only way in.</p>
+          <h3>NVIDIA driver and CUDA</h3>
+          <p>Use Ubuntu's own packaged driver: the <strong>open</strong> kernel modules, prebuilt and signed for Ubuntu's kernel. They support Turing cards and newer, which is the other reason to avoid Pascal. For a headless server:</p>
+          <figure class="listing">
+          <figcaption><span class="file">The NVIDIA driver, for a server with no desktop</span></figcaption>
+          <pre><code>sudo apt install nvidia-headless-no-dkms-620-open nvidia-utils-620 linux-modules-nvidia-620-open-generic
+          </code></pre>
+          </figure>
+          <p>If you build software yourself, you also need NVIDIA's CUDA toolkit. Add NVIDIA's repository, but <strong>pin it so it can never replace Ubuntu's driver packages</strong>. A mix of the two is the usual cause of the dreaded "driver/library version mismatch":</p>
+          <figure class="listing">
+          <figcaption><span class="file">/etc/apt/preferences.d/nvidia-cuda-repo</span></figcaption>
+          <pre><code># /etc/apt/preferences.d/nvidia-cuda-repo
+          Package: *
+          Pin: origin developer.download.nvidia.com
+          Pin-Priority: 100
+          </code></pre>
+          </figure>
+          <h3>Ollama and llama.cpp</h3>
+          <p><strong>Ollama</strong> is the easy way in. It's one install, runs as a service, and downloads models by name. Four settings make a real difference, set in its systemd override:</p>
+          <figure class="listing">
+          <figcaption><span class="file">Ollama&#x27;s systemd override (sudo systemctl edit ollama)</span></figcaption>
+          <pre><code>Environment=&quot;OLLAMA_HOST=0.0.0.0:11434&quot;
+          Environment=&quot;OLLAMA_FLASH_ATTENTION=1&quot;
+          Environment=&quot;OLLAMA_KV_CACHE_TYPE=q8_0&quot;
+          Environment=&quot;OLLAMA_CONTEXT_LENGTH=65536&quot;
+          </code></pre>
+          </figure>
+          <p>The first lets other machines on your network reach it. Flash attention and the 8-bit cache roughly halve the memory taken by the context. The last matters for coding assistants, which send long prompts and can't always say how much context they want.</p>
+          <p><strong>llama.cpp</strong> is the engine underneath Ollama, and running it directly gives much finer control. Two examples from this build:</p>
+          <ul>
+          <li><strong>Ollama split a 13&nbsp;GB model across both cards</strong>, although it fits on the A4000 alone. llama.cpp's <code>-dev CUDA0</code> kept it on one card: 85 tokens per second instead of 47.</li>
+          <li><strong>For a model too big for the cards</strong>, llama.cpp can keep the parts used for every word on the GPUs and leave the rarely used "expert" weights in main memory (<code>-fitt</code> does it automatically). That read a long prompt <strong>2.75 times faster</strong> than Ollama's simple layer split.</li>
+          </ul>
+          <p>When you build llama.cpp, name your cards' architectures (<code>-DCMAKE_CUDA_ARCHITECTURES="86-real;89-real"</code> for Ampere and Ada, adding <code>120a-real</code> for RTX 50-series cards). Otherwise it builds only for the card it finds, and has to be rebuilt every time you change cards.</p>
+          <h3>One address for everything: llama-swap</h3>
+          <p>With two servers and two cards, something has to stop them fighting over memory. <strong>llama-swap</strong> is a small proxy that gives a single OpenAI-compatible address. It starts the right server for whichever model is asked for, stops the previous one, and unloads everything after half an hour of idleness. A cut-down version of its config:</p>
+          <figure class="listing">
+          <figcaption><span class="file">llama-swap&#x27;s config, cut down</span></figcaption>
+          <pre><code>models:
+            &quot;gpt-oss:20b&quot;:
+              cmd: |
+                llama-server --port ${PORT} -m /path/to/gpt-oss-20b.gguf
+                -dev CUDA0 -c 65536 -fa on -ctk q8_0 -ctv q8_0 --jinja --swa-full
+            &quot;gemma4:26b&quot;:
+              cmd: /usr/local/bin/ollama-hold.sh gemma4:26b
+              proxy: http://127.0.0.1:11434
+              checkEndpoint: /api/version
+          </code></pre>
+          </figure>
+          <p>The second entry passes requests to Ollama, which keeps some models' built-in "draft" helper that predicts tokens ahead. In my tests that made Gemma&nbsp;4 generate at 88 tokens a second against 63 in llama.cpp. The small <code>ollama-hold.sh</code> script preloads the model and unloads it when llama-swap moves on, so the next model gets the cards.</p>
+          <p>llama-swap also gives you a <strong>chat window in the browser</strong> at <code>http://&lt;server&gt;:8090/ui/#/playground</code>, with a choice of every model. In Edge, "Install this site as an app" turns it into a desktop app of its own.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="vscode">
+      <div class="wrap">
+        <div class="article">
+          <h2>Using it from VS&nbsp;Code</h2>
+          <p>VS&nbsp;Code's built-in Copilot can use your own models. In the current version, choose <strong>Manage Models</strong> in the chat's model picker and add a <strong>Custom Endpoint</strong> provider pointing at the server. The settings end up in <code>chatLanguageModels.json</code>, one entry for each model, with your server's address in place of mine:</p>
+          <figure class="listing">
+          <figcaption><span class="file">One model in Copilot&#x27;s chatLanguageModels.json</span></figcaption>
+          <pre><code>{
+            &quot;id&quot;: &quot;gemma4:26b&quot;,
+            &quot;name&quot;: &quot;Gemma 4 26B (local)&quot;,
+            &quot;url&quot;: &quot;http://192.168.1.50:8090/v1&quot;,
+            &quot;toolCalling&quot;: true,
+            &quot;vision&quot;: true,
+            &quot;thinking&quot;: true,
+            &quot;contextWindow&quot;: 65536,
+            &quot;maxOutputTokens&quot;: 16384
+          }
+          </code></pre>
+          </figure>
+          <p>Three things caught me out:</p>
+          <ul>
+          <li><strong>Choose the "Local" session type in the chat panel.</strong> The Copilot CLI agent, which may be the default, only accepts models at public HTTPS addresses, and rejects anything on 192.168.x.x. Your models simply don't appear in its list.</li>
+          <li><strong>The models never touch the internet.</strong> When the agent fetches a web page, runs <code>git</code> or <code>gh</code>, or uses GitHub's tool server, those tools run on your PC with your PC's internet connection and your GitHub login. The server only does the thinking.</li>
+          <li><strong>Decline the offer to "migrate customisations"</strong> for <code>mcp.json</code>. It moves your tool servers into a folder shared by every copy of VS&nbsp;Code on the PC, purely for the CLI agent you aren't using.</li>
+          </ul>
+          <p>The first real test was a Raspberry Pi Pico&nbsp;2 project. I asked: <em>"Use the fetch tool to read blink.c from pico-examples on GitHub, change picotest.c so it blinks the onboard LED twice a second while still printing Hello, world! once a second, then build it and fix any errors."</em> Gemma&nbsp;4 fetched the example, wrote a neat non-blocking loop that times both rates, and built it cleanly. It took five requests and under two minutes of model time.</p>
+          <h3>Big prompts, and why caching matters</h3>
+          <p>Agent mode is hungry. Even a fresh chat sends about <strong>34,000 tokens</strong> before you've typed a word: the agent's instructions and the description of every tool it can use. Each step of a task resends all of that plus everything so far, so how fast the server reads prompts matters as much as how fast it writes.</p>
+          <p>Servers normally cache the part of the prompt they've seen before. But several current models use "sliding-window" attention, and with them the cache can only be reused if nothing earlier in the prompt has changed. When the agent edits an earlier part of the conversation, the whole thing is read again. One step took <strong>six minutes</strong> because of this, while the steps that only added to the end took seconds. llama.cpp's <code>--swa-full</code> keeps the full cache, at a cost of a little more memory. With it, a follow-up that repeated a 6,000-token prompt was answered in 0.7 seconds, reading only the 23 new tokens. Switching off tools you don't need in the chat's tool picker also helps.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="models">
+      <div class="wrap">
+        <div class="article">
+          <h2>Which models work?</h2>
+          <p>I ran the same practical tests as in my <a href="https://mather.host/ai/local-models/">earlier article</a>, using my <a href="https://github.com/UKTailwind/llmbench">llmbench harness</a>. Every answer is compiled under AddressSanitizer and checked automatically against a reference. "Real work" is three tasks that change existing code: extend a small BASIC interpreter, find two bugs in a program store, and write a memory allocator to a precise specification. Each model ran each task six times.</p>
+          <div class="table-wrap">
+          <table class="data wrap-first">
+          <thead>
+          <tr>
+          <th scope="col">Model</th>
+          <th scope="col">Type</th>
+          <th scope="col">Real work</th>
+          <th scope="col">Coding (6)</th>
+          <th scope="col">Generating, tokens/s</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr>
+          <th scope="row">Gemma&nbsp;4 31B QAT</th>
+          <td>dense, 31B</td>
+          <td><strong>17/18</strong></td>
+          <td>6</td>
+          <td>13–17</td>
+          </tr>
+          <tr>
+          <th scope="row">Qwen&nbsp;3.8 27B</th>
+          <td>dense, 27B</td>
+          <td><strong>16/18</strong></td>
+          <td>4</td>
+          <td>34–36</td>
+          </tr>
+          <tr>
+          <th scope="row">Gemma&nbsp;4 26B</th>
+          <td>MoE, 4B active</td>
+          <td>13/18</td>
+          <td>6</td>
+          <td>60–88</td>
+          </tr>
+          <tr>
+          <th scope="row">Gemma&nbsp;4 26B QAT</th>
+          <td>MoE, 4B active</td>
+          <td>13/18</td>
+          <td>6</td>
+          <td>60–80</td>
+          </tr>
+          <tr>
+          <th scope="row">Qwen&nbsp;4 35B-A3B</th>
+          <td>MoE, 56B total</td>
+          <td>10/18</td>
+          <td>5</td>
+          <td>52–54</td>
+          </tr>
+          <tr>
+          <th scope="row">gpt-oss&nbsp;120B</th>
+          <td>MoE, 5B active</td>
+          <td>8/9 (3 runs)</td>
+          <td>4</td>
+          <td>20–24</td>
+          </tr>
+          <tr>
+          <th scope="row">gpt-oss&nbsp;20B</th>
+          <td>MoE, 3.6B active</td>
+          <td>5/9 (3 runs)</td>
+          <td>5</td>
+          <td>62–85</td>
+          </tr>
+          </tbody>
+          </table>
+          </div>
+          <p>Anything above about ten tokens a second reads comfortably.</p>
+          <p><strong>The pattern is clear.</strong> The dense models are the most reliable at changing real code, but they're the slowest. The "mixture of experts" models (MoE) use only a few billion of their parameters for each token, so they're fast, but they slip more often. On these cards:</p>
+          <ul>
+          <li><strong>Gemma&nbsp;4 26B</strong> for everyday questions and quick edits: fast, and perfect on the simpler tests.</li>
+          <li><strong>Qwen&nbsp;3.8 27B</strong> when a change really matters: the best balance of reliability and speed.</li>
+          <li><strong>Gemma&nbsp;4 31B QAT</strong> when it has to be right and you can wait. Even the deliberately worst-case test, a long story from the slowest model, came back in a little over two minutes, faster than you'd read it.</li>
+          </ul>
+          <p>It's also worth knowing that <strong>gpt-oss&nbsp;120B, a 117-billion-parameter model, runs on this 2019 workstation</strong> at about 20 tokens a second, with most of it in the 128&nbsp;GB of main memory. It's too slow for agent work on these cards, but it shows what cheap RAM can do.</p>
+          <h3>Three runs aren't enough</h3>
+          <p>In my earlier tests, Gemma&nbsp;4 26B passed all nine real-work runs. Here it managed 13 of 18. I regraded those earlier answers on this machine with the same checker, and they still passed, so nothing was wrong with the setup. These models sample their answers, so each run is a fresh draw. Nine good draws in a row happens about one time in twenty for a model that's right 72% of the time. If you're choosing a model for real work, test it several times on the kind of job you'll give it.</p>
+          <h3>A word on research questions</h3>
+          <p>Code gets checked by the compiler, but summaries don't. Asked how many open pico-sdk issues mention RP2350, Gemma gave a confident count that matched no search I could run. Reading the session's transcript, which VS&nbsp;Code keeps, showed that the model had faithfully reported what GitHub's tool server returned. That search turned out to rank results by meaning and mix in closed issues. A short instruction file telling the agent to use <code>gh</code> for exact counts fixed it. The lesson: read the transcript before blaming the model.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="costs">
+      <div class="wrap">
+        <div class="article">
+          <h2>What it costs</h2>
+          <p>A complete setup at late-2026 second-hand prices:</p>
+          <ul>
+          <li><strong>P520 with a 6–12-core Xeon:</strong> £250–500</li>
+          <li><strong>Memory to 64–128&nbsp;GB:</strong> £100–400, depending on speed</li>
+          <li><strong>Graphics:</strong> one RTX&nbsp;3060 12&nbsp;GB at £200–300 to start; a second for 24&nbsp;GB</li>
+          </ul>
+          <p>That's roughly <strong>£600–1,200</strong> for a machine that runs every model in the table above, the larger ones partly from main memory. The software costs nothing, and the models are free to download, though slowly: on my 3.5&nbsp;MB/s connection, a 37&nbsp;GB model took three hours. Download overnight, or copy models across the network from another PC that already has them.</p>
+          <p>My two cards draw about 17&nbsp;W together with nothing loaded, about 25&nbsp;W with a model loaded and waiting, and about 150&nbsp;W working flat out on a dense model. With the settings here, models unload after half an hour idle, which takes the cards back to the lowest figure. I haven't measured the whole machine at the wall.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="gotchas">
+      <div class="wrap">
+        <div class="article">
+          <h2>Gotchas, all in one place</h2>
+          <ul>
+          <li><strong>Pascal cards</strong> (GTX&nbsp;10-series, Tesla&nbsp;P40/P100) are a dead end for new builds.</li>
+          <li><strong>Ubuntu Server's installer</strong> may use only 100&nbsp;GB of your drive.</li>
+          <li><strong>Pin NVIDIA's CUDA repository</strong> so it can't replace Ubuntu's driver.</li>
+          <li><strong>Building llama.cpp:</strong> name your GPU architectures, and install <code>cuda-nvml-dev</code> or the build stops on <code>nvml.h</code>.</li>
+          <li><strong>Ollama's model files work in llama.cpp but have no chat template.</strong> Pass llama.cpp's own (<code>--chat-template-file models/templates/...</code>), or the model's private reasoning leaks into its answers.</li>
+          <li><strong>Ollama splits models across cards</strong> even when one card would do.</li>
+          <li><strong>With two cards, the slower one sets the pace</strong>, especially a 70&nbsp;W card at its power limit.</li>
+          <li><strong>Copilot's CLI agent rejects local addresses.</strong> Use the Local session type.</li>
+          <li><strong>Agent prompts are huge.</strong> Prompt-reading speed and caching (<code>--swa-full</code>) matter as much as generation speed.</li>
+          <li><strong>Three test runs can't measure reliability.</strong></li>
+          <li><strong>GitHub's MCP issue search is meaning-based.</strong> Use <code>gh</code> for exact counts.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="verdict">
+      <div class="wrap">
+        <div class="article">
+          <h2>Was it worth it?</h2>
+          <p>For the price of a few months of the bigger cloud subscriptions, I have a private assistant that works offline, never sends my code anywhere, and has no usage limits. It isn't as capable as the best cloud models, and it's honest to say so. But for everyday embedded C and Pico work, a model that gets real changes right about nine times in ten is genuinely useful, and the box in the corner just gets on with it.</p>
+          <p>The test harness and all the results are on GitHub at <a href="https://github.com/UKTailwind/llmbench">UKTailwind/llmbench</a>, and results from other machines are very welcome.</p>
+          <p class="back"><a href="/blog/">← All articles</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Peter Mather · mather.host</span>
+      <nav aria-label="Footer">
+        <a href="https://github.com/UKTailwind">GitHub</a>
+        <a href="https://github.com/UKTailwind/mather.host">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js" defer></script>
+</body>
+</html>
