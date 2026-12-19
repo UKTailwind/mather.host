@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A USB Wi-Fi dongle for the PicoMite and the Colour Maximite 2 — mather.host</title>
+  <meta name="description" content="A Raspberry Pi Pico W on the USB host port gives Wi-Fi to a PicoMite or Colour Maximite 2 without a radio, with TCP/IP and TLS done on the dongle. Which firmware supports it, how it works, and a TP-Link UB500 for Bluetooth on a second radio.">
+  <meta name="theme-color" content="#1f7a5c">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/article.css">
+  <meta property="og:title" content="A USB Wi-Fi dongle for the PicoMite and the Colour Maximite 2">
+  <meta property="og:description" content="A Pico W with new firmware, plugged into the USB host port, gives Wi-Fi to a PicoMite or Colour Maximite 2 that has no radio, and a TP-Link UB500 adds Bluetooth on a second radio.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://mather.host/blog/usb-wifi-dongle/">
+  <meta property="og:image" content="https://mather.host/blog/usb-wifi-dongle/dongle.png">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="mather.host home"><span class="prompt">&gt;</span><span>mather<span class="tld">.host</span></span><span class="cursor" aria-hidden="true"></span></a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/picomite/">PicoMite</a>
+        <a href="/pico-computer-3/">Pico Computer 3</a>
+        <a href="/cmm2/">CMM2</a>
+        <a href="/pcb/">PCB Designs</a>
+        <a href="/ai/">AI</a>
+        <a href="/projects/">Projects</a>
+        <a href="/blog/" aria-current="page">Blog</a>
+        <a class="ext" href="https://github.com/UKTailwind">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero compact">
+      <div class="wrap">
+        <p class="eyebrow">// cd /blog/usb-wifi-dongle</p>
+        <h1>A USB Wi-Fi dongle for the PicoMite and the Colour Maximite&nbsp;2</h1>
+        <p class="lede">A Raspberry Pi Pico&nbsp;W, given new firmware, plugs into a board&#x27;s USB host port and gives it Wi-Fi, secure connections and all, with the hard work done on the dongle. A TP-Link UB500 beside it adds a second radio for Bluetooth, so an internet radio station can play through a Bluetooth speaker.</p>
+        <p class="post-meta"><time datetime="2026-12-19">19 December 2026</time><span>CMM2 8.00.00RC5</span><span>PicoMite V8.00.00RC8</span></p>
+      </div>
+    </section>
+
+    <section class="section" id="summary">
+      <div class="wrap">
+        <div class="article">
+          <p>Most of the boards MMBasic runs on have no radio. The original Pico Computer and the Pico Computer&nbsp;2, the Olimex RP2350pc, a PicoMite built from a plain Pico&nbsp;2 with an LCD panel, a Colour Maximite&nbsp;2 G1 or G2 without its plug-on Wi-Fi module, and the G3 boards made before V1.2: none of them could join a network. If you wanted Wi-Fi, you needed a different board.</p>
+          <p>The USB Wi-Fi dongle changes that. It's a Raspberry Pi Pico&nbsp;W or Pico&nbsp;2&nbsp;W running firmware written for the job, plugged into the same USB host port as the keyboard. Copy one file to the Pico, plug it in, and the board has the WebMite's networking: the <code>WEB</code> commands with HTTPS, the web server, MQTT, network time, Telnet and TFTP, and, on the builds that have them, <code>GIT</code> and the network that loadable programs such as curl and the internet radio use. A program can't tell whether it's talking to a radio chip on the board or to one at the end of a USB cable.</p>
+          <p>The dongle is supported by the Colour Maximite&nbsp;2 firmware from 8.00.00RC5, released on 18 December 2026, and will be in the PicoMite firmware from V8.00.00RC8. Both firmwares also take a USB Bluetooth dongle, the TP-Link UB500, which puts Bluetooth on a radio of its own.</p>
+          <h2 style="margin-top:1.4em">In short</h2>
+          <ul class="findings">
+            <li><b>A Pico W becomes a Wi-Fi dongle.</b> Copy one file to a Pico&nbsp;W or Pico&nbsp;2&nbsp;W, plug it into the USB host port and set <code>OPTION WIFI</code>. Programs work as they do with a radio on the board.</li>
+            <li><b>The dongle does the hard work.</b> TCP/IP, DNS, DHCP and TLS run on the dongle. The board sends it socket messages, and saves 49&nbsp;KB of packet buffers and more than 130&nbsp;KB of flash.</li>
+            <li><b>PicoMite and Colour Maximite&nbsp;2.</b> In the CMM2 firmware from 8.00.00RC5, on every version without a radio of its own, and in three PicoMite firmwares from V8.00.00RC8.</li>
+            <li><b>A second radio for Bluetooth.</b> A TP-Link UB500 (Realtek RTL8761B) takes all of the Bluetooth, so an internet radio station plays through a Bluetooth speaker. One radio chip can't do both.</li>
+          </ul>
+
+          <h3>On this page</h3>
+          <ol class="toc">
+            <li><a href="#why">Why not an ordinary USB Wi-Fi stick?</a></li>
+            <li><a href="#split">What the dongle does, and what the board does</a></li>
+            <li><a href="#protocol">How the board talks to the dongle</a></li>
+            <li><a href="#using">Making one and using it</a></li>
+            <li><a href="#picomite">The PicoMite builds that support it</a></li>
+            <li><a href="#cmm2">Every Colour Maximite&nbsp;2</a></li>
+            <li><a href="#bluetooth">Bluetooth on a second radio: the TP-Link UB500</a></li>
+            <li><a href="#limits">Things to know</a></li>
+            <li><a href="#download">Where to get it</a></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="why">
+      <div class="wrap">
+        <div class="article">
+          <h2>Why not an ordinary USB Wi-Fi stick?</h2>
+          <p>The obvious way to add Wi-Fi is one of the USB sticks sold for PCs. They're cheap, but almost all of them use Realtek or MediaTek chips that leave much of the work to the computer. The host has to run a large part of the 802.11 protocol itself, in drivers written for Linux and Windows that are tens of thousands of lines long, and load each chip's firmware. That's far too much for a microcontroller with half a megabyte of RAM. Raspberry Pi's own USB Wi-Fi dongle, with a Broadcom chip of the same family as the Pico&nbsp;W's, would have been ideal, but it was discontinued in January 2018.</p>
+          <p>A Pico&nbsp;W already has everything the job needs. Its CYW43439 radio does the 802.11 work in its own firmware, it has a processor to drive the radio, and it has a USB device port. It costs a few pounds, it's sold everywhere, and anyone with a PicoMite probably has one already. All it lacked was firmware that turns it into a network adapter.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="split">
+      <div class="wrap">
+        <div class="article">
+          <h2>What the dongle does, and what the board does</h2>
+          <p>The first version was a plain USB network card. The Pico&nbsp;W passed Ethernet frames to and from the radio, and the PicoMite ran the whole TCP/IP stack (lwIP) and the encryption (mbedTLS) itself, as a WebMite does. It worked, but it left the PicoMite with a WebMite's memory problems: lwIP's packet buffers, TCP's segments, and 20 to 35&nbsp;KB of heap for every secure connection. HTTPS downloads ran at about 80&nbsp;KB/s, and the build had under 4&nbsp;KB of RAM to spare. The board's memory is the scarce thing, and the Pico&nbsp;W's processor was sitting idle, so the work moved across to the dongle: first TCP/IP, then TLS.</p>
+          <p>Now the dongle runs:</p>
+          <ul>
+          <li><strong>The Wi-Fi itself</strong>: joining a network, WPA2 and WPA3, and scanning, in the CYW43439's firmware and its driver.</li>
+          <li><strong>lwIP</strong>: IP, ARP, DHCP, DNS, ICMP, TCP and UDP, with TCP's buffers, windows and retransmissions.</li>
+          <li><strong>TLS</strong>: mbedTLS makes the handshake, checks the server's certificate against the ones the board loaded with <code>WEB TLS CA</code>, and encrypts and decrypts the data.</li>
+          <li><strong>A socket table</strong>: one entry for each connection, listener and UDP port that the board has opened.</li>
+          </ul>
+          <p>The board keeps only what its own code calls. The firmware's network code (the <code>WEB</code> commands, the web server, MQTT, TFTP, Telnet and NTP) was written against lwIP's programming interface: <code>tcp_connect</code>, <code>tcp_write</code>, <code>udp_sendto</code>, <code>altcp_tls_new</code> and so on. A new driver, <code>net/USBWiFi.c</code>, provides those same functions, and each one turns its call into a message to the dongle. Data comes back as messages too, and is handed up through lwIP's own buffers and callbacks, so none of the code above it had to change. The PicoMitePC3 and the Colour Maximite&nbsp;2 also have the real lwIP, for a radio chip on the board. In those firmwares the linker wraps about sixty functions of lwIP, mbedTLS and the radio's driver, and a flag set at start-up sends each call to the real one or to the dongle.</p>
+          <figure class="photo">
+          <a href="/blog/usb-wifi-dongle/dongle.png"><img src="/blog/usb-wifi-dongle/dongle.png" alt="A diagram in two columns joined by a USB cable. On the left, the board (a PicoMite or a Colour Maximite 2): your BASIC program, the firmware&#x27;s network code (web server, MQTT, TFTP, Telnet, NTP), lwIP&#x27;s buffers, timers and altcp, then net/USBWiFi.c, which stands in for lwIP&#x27;s TCP, UDP, raw, DNS, DHCP and TLS functions and turns each call into a message, and at the bottom the USB host&#x27;s CDC-NCM driver. On the right, the dongle (a Pico W or Pico 2 W): the USB device, a socket table with flow control, resends and an 8-second watchdog, mbedTLS, lwIP, and the CYW43439 radio, which talks to your Wi-Fi router and the internet. The socket table, mbedTLS and lwIP are marked as moved from the board to the dongle. Between the two columns, the USB link carries CDC-NCM blocks of socket messages with EtherType 0x88B5, numbered, with a CRC-32, and acknowledged every millisecond; joining, scanning and the link&#x27;s status go on endpoint 0. A box in the middle lists what is no longer on the board: lwIP&#x27;s 49 KB packet pool, mbedTLS&#x27;s 130 KB of flash and most of lwIP&#x27;s code, 20 to 35 KB of heap for each secure connection, and the certificates." width="1200" height="792" loading="lazy"></a>
+          <figcaption>The board's side and the dongle's side, with what moved between them. On the board, a BASIC program and the loadable programs use the firmware's network code, which still calls lwIP's functions; net/USBWiFi.c answers those calls by sending messages over USB. On the dongle, a socket table, mbedTLS, lwIP and the CYW43 radio do the networking. The picture opens full size.</figcaption>
+          </figure>
+          <p>What that saves on the board:</p>
+          <ul>
+          <li><strong>RAM.</strong> lwIP's packet pool (32 buffers, 49&nbsp;KB) is gone, and so is the 20 to 35&nbsp;KB of heap that each secure connection took. Received data waits on the dongle until the program asks for it, and no more than 8&nbsp;KB of a connection's data is sent to the board before the program has read it.</li>
+          <li><strong>Flash.</strong> mbedTLS's code, about 130&nbsp;KB of it, isn't needed, and nor is most of lwIP's.</li>
+          <li><strong>Certificates.</strong> <code>WEB TLS CA</code> sends its certificates to the dongle, which parses and keeps them, so even a large bundle takes none of the board's memory.</li>
+          </ul>
+          <p>The new PicoMiteHDMIUSBWEB firmware uses the RAM it gets back for the full HDMI framebuffer (153,600 bytes) and a 180&nbsp;KB BASIC heap. The PicoMiteHDMIWEB, with its radio on the board, has to cut its HDMI down. On the PicoMitePC3 the dongle's driver takes no RAM at all: its 7&nbsp;KB of variables lie over the packet pool of the radio chip's lwIP, which nothing else uses when there is no chip.</p>
+          <p>The slowest part of a secure connection is the handshake's arithmetic, so the dongle runs fast. A Pico&nbsp;W's RP2040 runs at 378&nbsp;MHz, as a WebMite can, and a Pico&nbsp;2&nbsp;W's RP2350 at 315&nbsp;MHz. The radio's clock is divided to keep its bus at 40&nbsp;MHz or less. The Pico&nbsp;2&nbsp;W does the arithmetic several times faster and has about 339&nbsp;KB of heap for mbedTLS, against the Pico&nbsp;W's 83&nbsp;KB. Both work well, and the Pico&nbsp;2&nbsp;W opens a secure connection a little quicker. An 8-second hardware watchdog restarts a dongle that hangs. The board sees it go and come back, and joins the network again by itself.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="protocol">
+      <div class="wrap">
+        <div class="article">
+          <h2>How the board talks to the dongle</h2>
+          <p>To the USB, the dongle is an ordinary network device. It uses CDC-NCM, the standard class for USB Ethernet adapters, which packs several Ethernet frames into each USB transfer block. TinyUSB, the USB stack both firmwares use, has NCM's device side, which the dongle uses. It had no host side, because its network class is device-only, so that part was written for the PicoMite and the Colour Maximite&nbsp;2.</p>
+          <p>The frames aren't IP packets. Each one carries a single message of a small socket protocol, with EtherType 0x88B5, the value IEEE sets aside for local experiments. A message is a type byte, a socket number and the message's fields. For example, <code>TCP_CONNECT</code> carries an address and a port, which TLS settings to use, the board's clock (for checking certificates' dates) and the server's name. <code>TCP_WRITE</code> carries data to send and <code>TCP_DATA</code> data received, <code>DNS</code> asks for a name to be looked up and <code>DNS_RESULT</code> answers. There are 31 messages in all. Joining a network, scanning and the link's status don't use the socket protocol. They're vendor requests on USB endpoint 0.</p>
+          <p>Flow control is TCP's own, carried across the USB. <code>TCP_CONNECTED</code> gives the board a credit for writing, and each <code>TCP_SENT</code> hands some back as the data leaves. The dongle opens its TCP window to the server only when the board's program has read the data (<code>TCP_RECVED</code>). So a slow BASIC program slows the server down, and no data is lost.</p>
+          <p>Every message from the dongle has a sequence number, an epoch and a CRC-32. The board acknowledges what it has received every millisecond, and asks straight away for anything damaged or missing. The dongle keeps every message until it's acknowledged, and sends it again after 250&nbsp;ms if it hasn't been. The epoch changes each time the board starts, so a dongle never mixes up an old session with a new one.</p>
+          <p>USB has its own CRCs and retries, so that might sound like belt and braces. It went in because the USB wasn't always right. Now and then data from the dongle arrived wrong, and TLS refused it with "Verification of the message MAC failed". The cause was in TinyUSB's host driver for the RP2350. When a short packet ended a double-buffered transfer, the driver threw away whatever the other buffer had already received, which was the first 64 bytes of the dongle's next block. The Colour Maximite&nbsp;2's USB host had a similar fault: a transfer that ended in a short packet could take the first packet of the next one with it. Both are fixed, in the PicoMite's RP2350 builds and in the CMM2 firmware, and that helps every USB device, not just the dongle. The checks stayed anyway, so the link is right whatever the USB does. There was a fault in the other direction too. TinyUSB's NCM device hands a received block back to the USB as soon as it has passed on the block's last frame, before the dongle has acted on it. So the board ends every block with a 14-byte filler frame, and a real message is never the last one.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="using">
+      <div class="wrap">
+        <div class="article">
+          <h2>Making one and using it</h2>
+          <ol>
+          <li><strong>Load the firmware.</strong> Hold down the Pico's BOOTSEL button while you plug it into a PC, and copy the dongle's firmware to the drive that appears: <code>usbwifi_adapter_picow_v0.5.uf2</code> for a Pico&nbsp;W, or <code>usbwifi_adapter_pico2w_v0.5.uf2</code> for a Pico&nbsp;2&nbsp;W. Both files are posted with the firmware.</li>
+          <li><strong>Plug it in</strong> to the board's USB host port, or to a hub with the keyboard. It can draw a few hundred milliamps while it transmits, so a hub with its own power supply is the safer choice. It uses none of the board's I/O pins.</li>
+          <li><strong>Set <code>OPTION WIFI</code></strong> as you would for a radio chip on the board:</li>
+          </ol>
+          <figure class="listing">
+          <figcaption><span class="file">At the command prompt</span></figcaption>
+          <pre><code>OPTION WIFI &quot;MyNetwork&quot;, &quot;secret&quot;
+          </code></pre>
+          </figure>
+          <p>USB devices are ready a second or two after the board, so the firmware doesn't wait for the dongle. It goes on to the prompt, looks again five seconds later and joins the network. If there's no dongle by then, it says "WiFi adapter not found" on a PicoMite or "WiFi not found" on a CMM2, and carries on without the network. A dongle plugged in after that is used from the next start.</p>
+          <p>If the dongle is unplugged, or its watchdog restarts it, the board joins the network again by itself when it's back, usually within ten seconds. Connections that were open are lost, and the program's next <code>WEB</code> command on one of them gives an error. The web server, Telnet and TFTP carry on. Certificates loaded by <code>WEB TLS CA</code> are lost with the dongle's memory, and the next secure connection stops with "Run WEB TLS CA again: the Wi-Fi adapter has started again".</p>
+          <p>Measured with files downloaded from real sites (Cloudflare, BBC News, Wikipedia, Let's Encrypt and others):</p>
+          <div class="table-wrap">
+          <table class="data wrap-first">
+          <thead>
+          <tr>
+          <th scope="col">Board</th>
+          <th scope="col">Dongle</th>
+          <th scope="col">HTTPS</th>
+          <th scope="col">Plain HTTP</th>
+          <th scope="col">A secure connection opens in</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr>
+          <th scope="row">Pico Computer&nbsp;2, PicoMiteHDMIUSBWEB</th>
+          <td>Pico&nbsp;W</td>
+          <td>260–370&nbsp;KB/s</td>
+          <td>416–509&nbsp;KB/s</td>
+          <td>about 1 s</td>
+          </tr>
+          <tr>
+          <th scope="row">Pico Computer&nbsp;2, PicoMiteHDMIUSBWEB</th>
+          <td>Pico&nbsp;2&nbsp;W</td>
+          <td>427–440&nbsp;KB/s</td>
+          <td>460&nbsp;KB/s</td>
+          <td>0.50–0.86 s</td>
+          </tr>
+          <tr>
+          <th scope="row">Original Pico Computer (no PSRAM)</th>
+          <td>Pico&nbsp;2&nbsp;W</td>
+          <td>301–448&nbsp;KB/s</td>
+          <td>464&nbsp;KB/s</td>
+          <td>0.48–0.80 s</td>
+          </tr>
+          <tr>
+          <th scope="row">Colour Maximite&nbsp;2 G1 and G2</th>
+          <td>Pico&nbsp;W or Pico&nbsp;2&nbsp;W</td>
+          <td>360–475&nbsp;KB/s</td>
+          <td>–</td>
+          <td>–</td>
+          </tr>
+          </tbody>
+          </table>
+          </div>
+          <p>curl.app's 2,000,000-byte test download arrived exactly, every time. The internet radio played BBC Radio&nbsp;3 at 320&nbsp;kbit/s. TFTP ran at 147&nbsp;KB/s on the original Pico Computer, and the CMM2's web server sent to a PC at 700 to 810&nbsp;KB/s.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="picomite">
+      <div class="wrap">
+        <div class="article">
+          <h2>The PicoMite builds that support it</h2>
+          <p>From V8.00.00RC8, three PicoMite firmwares use the dongle:</p>
+          <div class="table-wrap">
+          <table class="data wrap-first">
+          <thead>
+          <tr>
+          <th scope="col">Firmware</th>
+          <th scope="col">For</th>
+          <th scope="col">Notes</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr>
+          <th scope="row"><strong>PicoMiteHDMIUSBWEB</strong> (new)</th>
+          <td>The original Pico Computer (a Pico&nbsp;2) and the Pico Computer&nbsp;2</td>
+          <td>The PicoMiteHDMIUSB with Wi-Fi through the dongle. Its HDMI is the PicoMiteHDMIUSB's own, with every resolution (720x576 included), and it has the camera. With PSRAM it runs the loadable programs, <code>GIT</code> and <code>SQL</code>. At its first start it sets itself up for whichever of the two boards it's on. 156&nbsp;KB of program memory and a 180&nbsp;KB BASIC heap. No Bluetooth.</td>
+          </tr>
+          <tr>
+          <th scope="row"><strong>PicoMitePC3</strong></th>
+          <td>The Pico Computer&nbsp;2 and the Olimex RP2350pc, which have no radio chip, and a Pico Computer&nbsp;3 whose radio module doesn't answer</td>
+          <td>Wi-Fi from the Wi-Fi dongle and Bluetooth from a USB Bluetooth dongle, so either board works as a Pico Computer&nbsp;3. A Pico Computer&nbsp;3 with a working module uses its module, and leaves a dongle alone.</td>
+          </tr>
+          <tr>
+          <th scope="row"><strong>PicoMiteRP2350USB</strong></th>
+          <td>A plain Pico&nbsp;2 with an LCD panel and a USB keyboard</td>
+          <td>It keeps its 208&nbsp;KB of program memory and needs no PSRAM. Its BASIC heap is 336&nbsp;KB, 20&nbsp;KB less than before, and its options are new, so they are reset when you load it. No Bluetooth.</td>
+          </tr>
+          </tbody>
+          </table>
+          </div>
+          <p>The builds with Raspberry Pi's radio chip on the board use the chip as before.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="cmm2">
+      <div class="wrap">
+        <div class="article">
+          <h2>Every Colour Maximite&nbsp;2</h2>
+          <p>The Colour Maximite&nbsp;2 is simpler, because one firmware file runs on every version of the hardware: the G1, the G2 and every G3. From 8.00.00RC5, every one of them can use the dongle unless it has a CYW43 radio of its own. That covers a G1 or G2 without the <a href="/cmm2/wifi/">plug-on Wi-Fi module</a>, and the G3 boards made before V1.2, which have no module on the board. A G3&nbsp;V1.2 has the radio on its board, and a G1 or G2 with the plug-on module fitted has it on the module: those use their own.</p>
+          <p>At start-up the firmware looks for a module first. If one answers, it's used and a dongle is left alone. If none does, the CMM2 prints "WiFi module not found", then "WiFi on the USB adapter", and joins the network with the same <code>OPTION WIFI</code> as before. curl, the internet radio, <code>GIT</code>, TFTP, Telnet and the web browser (on a G2 or G3) all work through it.</p>
+          <p>Before 8.00.00RC5 was released, it was written to a G1, a G2, a G3&nbsp;V1.2 and a G3&nbsp;V1.0, and the <a href="/blog/conformance-tests/">conformance suite</a> was run on all four, its network tests going through each board's own Wi-Fi. The G3&nbsp;V1.2 used its own module. The others used a dongle: a Pico&nbsp;W on the G1 and the G2, and a Pico&nbsp;2&nbsp;W on the G3&nbsp;V1.0, sharing a hub with a USB serial adapter, the Bluetooth dongle and the touch panel. On all four, the suite's 87 test modules ran with no check failing.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="bluetooth">
+      <div class="wrap">
+        <div class="article">
+          <h2>Bluetooth on a second radio: the TP-Link UB500</h2>
+          <p>The CYW43439, on the Pico&nbsp;W, the Pico Computer&nbsp;3 and the CMM2's Wi-Fi module, does Wi-Fi and Bluetooth with one radio and one aerial, and takes turns between them. That's plenty for a keyboard. An internet radio station played through a Bluetooth speaker is a different matter: it's two steady streams through the same radio, the station coming in over Wi-Fi at up to 320&nbsp;kbit/s and the sound going out to the speaker at about 330&nbsp;kbit/s. The chip's coexistence settings decide which side gets the air, and none of them works for this:</p>
+          <ul>
+          <li>On a CMM2&nbsp;G3, with Bluetooth given the priority, the Wi-Fi brought 43&nbsp;KB in a minute. A 128&nbsp;kbit/s station needs 960&nbsp;KB in that time.</li>
+          <li>On a Pico Computer&nbsp;3 the same setting brought 6&nbsp;KB in 45 seconds. The closest any setting came was "nearly OK but not usable", and the HDMI picture was corrupted as well.</li>
+          </ul>
+          <p>It's the chip's limit, not the firmware's. The answer is a second radio: a USB Bluetooth dongle. With one plugged in, all of the Bluetooth goes through the dongle, and the board's own radio, or the USB Wi-Fi dongle, is left to the Wi-Fi.</p>
+          <figure class="photo">
+          <a href="/blog/usb-wifi-dongle/radios.png"><img src="/blog/usb-wifi-dongle/radios.png" alt="Two panels. On the left, one radio chip for both: the board&#x27;s CYW43439, with one radio and one aerial, has to take in the station over Wi-Fi at up to 320 kbit/s and send the sound to a Bluetooth speaker at about 330 kbit/s, taking turns, and the station starves: 6 KB in 45 seconds on a Pico Computer 3 and 43 KB in a minute on a CMM2 G3. On the right, a second radio on USB: the Wi-Fi comes in through the board&#x27;s module or the USB Wi-Fi dongle, and the sound goes out through a TP-Link UB500 (RTL8761B) on the USB; BBC Radio 3 at 320 kbit/s played to a speaker for four minutes without a sample dropped." width="1200" height="528" loading="lazy"></a>
+          <figcaption>Two ways of playing an internet radio station through a Bluetooth speaker. On the left, one CYW43 radio chip has to carry both the station and the speaker's stream, and takes turns between them: the station starves. On the right, the Wi-Fi is on the board's radio or the USB Wi-Fi dongle and the Bluetooth is on a TP-Link UB500, each with a radio of its own: BBC Radio&nbsp;3 played for four minutes with nothing dropped. The picture opens full size.</figcaption>
+          </figure>
+          <p>On a Pico Computer&nbsp;3, BBC Radio&nbsp;3 at 320&nbsp;kbit/s played through a speaker on the UB500 for four minutes without a sample dropped or a gap of 30&nbsp;ms, at SBC's full quality (bitpool 53), and the HDMI picture stayed steady. On a CMM2&nbsp;G3 it played for three minutes with nothing lost, and nothing was lost either while stations were searched for and changed on the radio's screen, or while Doom played its sound through the speaker for a minute. On a Pico Computer&nbsp;2 running the PicoMitePC3, a Pico&nbsp;W Wi-Fi dongle and the UB500 shared the USB, and Radio&nbsp;3 played through the speaker, the board working as a complete Pico Computer&nbsp;3.</p>
+          <h3>How it works</h3>
+          <p>A USB Bluetooth dongle is a standard device: the Bluetooth specification defines how a controller talks over USB. Commands go on endpoint 0, events come back on an interrupt endpoint, and data travels on a pair of bulk endpoints. A small TinyUSB class driver in each firmware passes all that to BTstack, the Bluetooth software the firmware already used with the CYW43. A layer above chooses which radio BTstack drives: the dongle when there is one, otherwise the CYW43, as <code>OPTION RADIO</code> says. It changes over while the board is running when a dongle is plugged in or pulled out. Each radio keeps its own pairings, so a speaker or keyboard is paired once with each. The dongle is serviced from the main loop, not from an interrupt: an interrupt-driven version upset the HDMI picture.</p>
+          <h3>Using one</h3>
+          <p>Plug it into the USB host port, or a hub with the keyboard, and "USB Bluetooth dongle connected" appears at the prompt. No option is needed. On a board with a radio of its own, <code>OPTION RADIO WEB</code> is the best setting with a dongle, because it leaves the chip's Bluetooth off. <code>BLUETOOTH STATUS</code> says which radio is in use. Speakers and keyboards are found and paired with <code>BLUETOOTH SCAN</code> and <code>BLUETOOTH CONNECT</code>, as before, and <code>OPTION AUDIO BLUETOOTH</code> sends the sound to the speaker, a loadable program's sound included. On the CMM2, Bluetooth's 64&nbsp;KB is taken from the memory for variables when a dongle is plugged in, unless <code>OPTION RADIO</code> took it at start-up.</p>
+          <p>The USB Bluetooth dongle is supported by the PicoMitePC3 and the PicoMiteHDMIBTH, and by every Colour Maximite&nbsp;2.</p>
+          <h3>The chip: Realtek's RTL8761B</h3>
+          <p>The UB500 (USB ID 2357:0604) uses Realtek's <strong>RTL8761B</strong>, in its USB form, the RTL8761BU (also listed as RTL8761BUV). It's a dual-mode Bluetooth&nbsp;5 controller, so it does both Classic Bluetooth, which speakers use for sound, and Bluetooth Low Energy, which most new keyboards use. Like most of Realtek's Bluetooth chips it starts from a small ROM, and has to be given its firmware each time it powers up. That firmware is two files from the Linux firmware collection (linux-firmware, folder <code>rtl_bt</code>), posted with both firmwares along with Realtek's licence:</p>
+          <figure class="listing">
+          <figcaption><span class="file">The UB500&#x27;s two files, on the SD card</span></figcaption>
+          <pre><code>A:/btfw/rtl8761bu_fw.bin
+          A:/btfw/rtl8761bu_config.bin
+          </code></pre>
+          </figure>
+          <p>They're loaded into the dongle in about 0.15 seconds at each start. If they're missing, the dongle isn't used, and the message "USB Bluetooth dongle not used" names the file it needs.</p>
+          <p>The driver doesn't go by the USB vendor and product IDs, which differ from brand to brand. It asks the chip. Bluetooth's Read Local Version command gives the manufacturer (93 is Realtek) and the chip's own version (0x8761 while it's still running from ROM), so an RTL8761B in any brand's dongle is recognised and given its firmware. Other dongles that use it should work in the same way, with the same two files, though none has been tried:</p>
+          <ul>
+          <li>the <strong>ASUS USB-BT500</strong> (0b05:190e);</li>
+          <li>the <strong>TP-Link TL-UB250</strong> (2357:0607), an RTL8761BUV according to the patch that adds it to Linux's Bluetooth driver;</li>
+          <li>the many unbranded "Bluetooth 5.0" dongles that show up on a PC as Realtek's own ID, 0bda:8771.</li>
+          </ul>
+          <p>When buying, look for RTL8761B, RTL8761BU or RTL8761BUV in the listing, or for "rtl8761bu" in a list of dongles that work with Linux. Leave the TP-Link UB500 Plus and dongles sold as Bluetooth 5.3 or 5.4 alone until one has been tried. Their chips aren't known, and a Realtek chip from another family isn't given its firmware, so it won't work. A label is a poor guide, though. TP-Link's data sheet for the UB500's third hardware version calls it Bluetooth 5.4, and a Linux user reports that a V3 still has the RTL8761BU, with the same 2357:0604 ID. A dongle that keeps strictly to the standard, such as one with a CSR8510, needs no files at all and should work, but hasn't been tried either.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="limits">
+      <div class="wrap">
+        <div class="article">
+          <h2>Things to know</h2>
+          <ul>
+          <li><strong>No Bluetooth from the Wi-Fi dongle.</strong> The Pico&nbsp;W's chip could do Bluetooth too, but the dongle's firmware doesn't use it. Bluetooth comes from the board's own radio or from a USB Bluetooth dongle, and the PicoMiteHDMIUSBWEB and PicoMiteRP2350USB have none.</li>
+          <li><strong>A hub with its own power</strong> is the safer choice for the Wi-Fi dongle, the Bluetooth dongle and a keyboard together.</li>
+          <li><strong>A dongle plugged in late</strong> is used from the next start. A Bluetooth dongle can be plugged in and pulled out at any time.</li>
+          <li><strong>A secure connection's handshake</strong> can still put a short gap in a Bluetooth speaker's sound. On the PicoMitePC3 it is at most a third of a second during an HTTPS download. On a CMM2 with its own module the CMM2 makes the handshake itself, and 8.00.00RC5 can leave a gap of about 3 seconds. The CMM2's next release makes its handshakes seven times faster, which cuts that to under half a second.</li>
+          <li><strong>Over the Bluetooth dongle</strong> a speaker and a Bluetooth LE keyboard have been tried, together and apart. A Classic keyboard, a mouse, a game controller and a serial device haven't yet.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="download">
+      <div class="wrap">
+        <div class="article">
+          <h2>Where to get it</h2>
+          <p>The Colour Maximite&nbsp;2 firmware <a href="https://github.com/UKTailwind/CMM2V1.5/releases/tag/v8.00.00RC5">8.00.00RC5</a> is on GitHub now. With it are both of the dongle's <code>.uf2</code> files, the licences of what's built into them, and Realtek's two files for the UB500. The PicoMite's <a href="https://github.com/UKTailwind/PicoMite/releases">V8.00.00RC8</a> will carry the same files.</p>
+          <p>The dongle's source is in the PicoMite repository, in <a href="https://github.com/UKTailwind/PicoMite/tree/main/usbwifi"><code>usbwifi</code></a>: the firmware (<code>usbwifi/dongle</code>), the protocol (<code>usbwifi_protocol.h</code>) and the design notes (<code>README.md</code>), which describe every message. The dongle's own code is under MMBasic's licence. It's built with the Raspberry Pi Pico SDK, TinyUSB, lwIP, Mbed TLS and the CYW43 driver, for either board:</p>
+          <figure class="listing">
+          <figcaption><span class="file">Building the dongle&#x27;s firmware, in the PicoMite repository</span></figcaption>
+          <pre><code>cmake -G Ninja -DPICO_BOARD=pico_w -DCMAKE_BUILD_TYPE=Release -S usbwifi/dongle -B build_pico_w
+          cmake -G Ninja -DPICO_BOARD=pico2_w -DCMAKE_BUILD_TYPE=Release -S usbwifi/dongle -B build_pico2_w
+          ninja -C build_pico_w
+          ninja -C build_pico2_w
+          </code></pre>
+          </figure>
+          <p class="back"><a href="/blog/">← All articles</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Peter Mather · mather.host</span>
+      <nav aria-label="Footer">
+        <a href="https://github.com/UKTailwind">GitHub</a>
+        <a href="https://github.com/UKTailwind/mather.host">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js" defer></script>
+</body>
+</html>
