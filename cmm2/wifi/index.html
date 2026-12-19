@@ -54,7 +54,7 @@
           <p>The radio talks to the CMM2 over SPI2 and uses four of the header's pins; the other 36 pass straight through. It has its own 3.3&nbsp;V regulator, fed from the header's 5&nbsp;V, because the header's 3.3&nbsp;V pins are rated for 100&nbsp;mA and the radio draws up to 271&nbsp;mA when it transmits.</p>
           <dl class="spec">
             <dt>Radio</dt><dd>Raspberry Pi RM2 (CYW43439): 2.4&nbsp;GHz WiFi and Bluetooth</dd>
-            <dt>Fits</dt><dd>The CMM2's 40-pin rear I/O header, on the G1 and the G2. A <a href="/cmm2/g3/">G3</a> has the same radio on its board, and doesn't need the module</dd>
+            <dt>Fits</dt><dd>The CMM2's 40-pin rear I/O header, on the G1, the G2 and a G3 made before V1.2. A <a href="/cmm2/g3/">G3&nbsp;V1.2</a> has the same radio on its board, and doesn't need the module</dd>
             <dt>Uses</dt><dd>SPI2, and MMBasic pins 32, 33, 38 and 40</dd>
             <dt>Power</dt><dd>Its own 3.3&nbsp;V regulator, from the header's 5&nbsp;V</dd>
             <dt>Firmware</dt><dd>MMBasic V8.00.00 or later</dd>
@@ -165,10 +165,10 @@ End Sub</pre>
           <ul>
             <li><strong>Memory:</strong> with <code>OPTION WIFI</code> set, the firmware sets aside 128&nbsp;KB of memory for the network. Without it nothing is taken. On a G1 the 128&nbsp;KB comes from the top of the display memory, so with WiFi on some screen modes have one page fewer: 1024&nbsp;×&nbsp;768 in 16-bit colour (<code>MODE 9,16</code>) has one page instead of two, for example. Loadable programs on a G1 still get all of the display memory, and WiFi reconnects when they end.</li>
             <li><strong>No SD card needed:</strong> the radio's own firmware and the network code are built into the CMM2's flash.</li>
-            <li><strong>Without the module:</strong> if <code>OPTION WIFI</code> is set but the module isn't fitted, the CMM2 says <em>WiFi module not found</em> at start-up and carries on as normal, with the memory and pins free. The settings are kept for when the module goes back on.</li>
-            <li><strong>Loadable programs:</strong> while a loadable program such as an emulator or MicroPython is running, the network isn't looked after, so connections may drop.</li>
+            <li><strong>Without the module:</strong> if <code>OPTION WIFI</code> is set but the module isn't fitted, the CMM2 says <em>WiFi module not found</em> at start-up. From 8.00.00RC5 it then looks for a <a href="/blog/usb-wifi-dongle/">USB Wi-Fi dongle</a>, a Raspberry Pi Pico&nbsp;W or Pico&nbsp;2&nbsp;W with the dongle's firmware plugged into the USB socket, and joins the network through that. With neither, it carries on as normal, with the memory and pins free. The settings are kept for when the module goes back on.</li>
+            <li><strong>Loadable programs:</strong> from 8.00.00b7 the network keeps going while a loadable program runs, and programs such as curl, the internet radio and the web browser use it.</li>
             <li><strong>Range:</strong> the module sits behind the computer, so a metal case or rear panel will cut its range.</li>
-            <li><strong>Bluetooth:</strong> the radio has Bluetooth too, but the firmware doesn't use it yet.</li>
+            <li><strong>Bluetooth:</strong> the radio does Bluetooth too (<code>OPTION RADIO BOTH</code>), for keyboards and speakers, but it has to share its time with the WiFi. To play an internet radio station through a Bluetooth speaker, add a <a href="/blog/usb-wifi-dongle/#bluetooth">USB Bluetooth dongle</a> such as the TP-Link UB500.</li>
           </ul>
         </div>
       </div>
