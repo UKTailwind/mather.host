@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Maximite Workbench — mather.host</title>
-  <meta name="description" content="A provisional specification for the Maximite Workbench: an oscilloscope, a logic analyser and a signal generator in one program for the Pico Computer 3 and the Colour Maximite 2, with an optional signal board that plugs into either. Targets, not measurements.">
+  <meta name="description" content="A provisional specification for the Maximite Workbench: an oscilloscope, a logic analyser, a signal generator and a low-voltage meter in one program for the Pico Computer 3 and the Colour Maximite 2, with an optional signal board that plugs into either. Targets, not measurements.">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#1f7a5c">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/site.css">
   <link rel="stylesheet" href="/assets/css/article.css">
   <meta property="og:title" content="The Maximite Workbench: a provisional specification">
-  <meta property="og:description" content="An oscilloscope, a logic analyser and a signal generator in one program for the Pico Computer 3 and the Colour Maximite 2, with an optional signal board. Comments welcome before anything is built.">
+  <meta property="og:description" content="An oscilloscope, a logic analyser, a signal generator and a meter in one program for the Pico Computer 3 and the Colour Maximite 2, with an optional signal board. Comments welcome before anything is built.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://mather.host/workbench/">
 </head>
@@ -38,7 +38,7 @@
       <div class="wrap">
         <p class="eyebrow">// cd /workbench</p>
         <h1>The Maximite Workbench</h1>
-        <p class="lede">An oscilloscope, a logic analyser and a signal generator in one program, for the Pico Computer&nbsp;3 and the Colour Maximite&nbsp;2, with an optional signal board that plugs into either. This is a provisional specification, put up to find out what people want before anything is built.</p>
+        <p class="lede">An oscilloscope, a logic analyser, a signal generator and a low-voltage meter in one program, for the Pico Computer&nbsp;3 and the Colour Maximite&nbsp;2, with an optional signal board that plugs into either. This is a provisional specification, put up to find out what people want before anything is built.</p>
         <p class="post-meta"><time datetime="2026-12-20">20 December 2026</time><span>Provisional specification</span><span>Working title</span></p>
         <div class="stats">
           <div class="stat"><b>189&nbsp;MS/s</b><span>Pico Computer&nbsp;3 logic analyser, 8 channels</span></div>
@@ -58,7 +58,7 @@
             <li><b>Logic analyser: the Pico Computer&nbsp;3.</b> The RP2350's PIO samples its pins on every clock: 8 channels at up to 189&nbsp;MS/s with a pre-trigger, about ten times the Colour Maximite&nbsp;2.</li>
             <li><b>Oscilloscope: the Colour Maximite&nbsp;2.</b> The STM32H743's three fast ADCs work together: up to 16&nbsp;MS/s on one channel, or about 8&nbsp;MS/s each on two, at 8&nbsp;bits.</li>
             <li><b>Signal generator: the signal board.</b> An 8-bit latched R-2R DAC with its own output amplifier, at about 25&nbsp;MS/s: sines up to a few megahertz on either computer.</li>
-            <li><b>One program, one board.</b> The same program runs on both computers by touch screen, mouse or keyboard, and the same optional board plugs into either.</li>
+            <li><b>One program, one board.</b> The same program, with a low-voltage meter too, runs on both computers by touch screen, mouse or keyboard, and the same optional board plugs into either.</li>
           </ul>
 
           <h3>On this page</h3>
@@ -66,6 +66,7 @@
             <li><a href="#analyser">Logic analyser</a></li>
             <li><a href="#scope">Oscilloscope</a></li>
             <li><a href="#generator">Signal generator</a></li>
+            <li><a href="#meter">Meter</a></li>
             <li><a href="#board">The signal board</a></li>
             <li><a href="#software">Software</a></li>
             <li><a href="#needs">What you will need</a></li>
@@ -159,21 +160,46 @@
       </div>
     </section>
 
+    <section class="section" id="meter">
+      <div class="wrap">
+        <div class="article">
+          <h2>Meter: a low-voltage DVM on bare pins, a better one on the signal board</h2>
+          <p>Without the board, the scope channels give a meter view. With it, a 16-bit ADC on the board's I2C bus and a 2.5&nbsp;V precision reference make a proper low-voltage meter, the same on both computers. The reference sets the accuracy: it is read with every set of readings, so the ADC's own errors cancel.</p>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col"></th><th scope="col">Without the signal board</th><th scope="col">With the signal board</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">DC volts</th><td>0 to 3.3&nbsp;V; about 3&frac12; digits on the Pico Computer&nbsp;3, 4 on the Colour Maximite&nbsp;2</td><td>Ranges of 200&nbsp;mV, 2&nbsp;V, 20&nbsp;V and 50&nbsp;V, 10&nbsp;M&Omega; input; about 4&frac12; digits, &plusmn;(0.1% + 2 counts) after calibration</td></tr>
+                <tr><th scope="row">AC volts</th><td colspan="2">True RMS from the scope channel: up to about 100&nbsp;kHz on the Pico Computer&nbsp;3, about 1&nbsp;MHz on the Colour Maximite&nbsp;2</td></tr>
+                <tr><th scope="row">Resistance</th><td>None</td><td>200&nbsp;&Omega; to 20&nbsp;M&Omega;, ratiometric</td></tr>
+                <tr><th scope="row">Continuity and diodes</th><td>None</td><td>Continuity with a tone; diode forward voltage at about 1&nbsp;mA</td></tr>
+                <tr><th scope="row">Current</th><td>None</td><td>Through an external shunt on the 200&nbsp;mV range</td></tr>
+                <tr><th scope="row">Frequency, period, duty</th><td colspan="2">From the logic analyser or the scope</td></tr>
+                <tr><th scope="row">Logging</th><td colspan="2">Readings with the time to a CSV file on the SD card, with a trend graph; minimum, maximum, average, relative and hold</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="note"><strong>A low-voltage meter, not a mains multimeter.</strong> Its COM socket is the computer's ground, with no isolation, and its inputs are protected only to &plusmn;50&nbsp;V DC or 30&nbsp;V AC. Never connect it to mains.</div>
+        </div>
+      </div>
+    </section>
+
     <section class="section" id="board">
       <div class="wrap">
         <div class="article">
           <h2>The signal board: one optional board for both computers</h2>
-          <p>Everything but the protected inputs and the DAC works on bare pins too. The board has a connector for each computer and takes its power from the host's 5&nbsp;V.</p>
+          <p>Everything but the protected inputs, the DAC and the meter's own inputs works on bare pins too. The board has a connector for each computer and takes its power from the host's 5&nbsp;V.</p>
           <ul>
             <li>Plugs into the Pico Computer&nbsp;3's 30-way edge connector, or the Colour Maximite&nbsp;2's 40-way rear connector</li>
             <li>8 protected, buffered logic analyser inputs on a standard 2&nbsp;x&nbsp;10 header</li>
             <li>2 scope channels on BNC sockets, with switched ranges, AC/DC coupling and anti-alias filters</li>
             <li>An 8-bit latched R-2R DAC with its own clean reference, a reconstruction filter and a 50&nbsp;Ω output amplifier</li>
-            <li>A precision reference for calibrating the scope</li>
+            <li>A 16-bit meter ADC and 4&nbsp;mm sockets for meter leads</li>
+            <li>A 2.5&nbsp;V precision reference, for the meter&#39;s accuracy and the scope&#39;s calibration</li>
             <li>Ranges, filters and offsets set by the program over I2C, with the calibration kept on the board</li>
           </ul>
           <p>The DAC uses a ladder of 0.1% resistors and a fast rail-to-rail op-amp rather than a dedicated DAC chip at around $14: about $2 in parts. For an 8-bit generator up to a few megahertz the ladder does the same job.</p>
-          <p>The whole board's parts come to <strong>about $35</strong> at LCSC's prices for one board, or about $30 each for ten. That is before the circuit board itself, assembly and postage. A third of it is the op-amps and a fifth the relays that switch the scope's ranges. The board is not designed yet, so this is an estimate from its parts list.</p>
+          <p>The whole board's parts come to <strong>about $40</strong> at LCSC's prices for one board, or about $35 each for ten, of which the meter is about $5. That is before the circuit board itself, assembly and postage. Nearly a third of it is the op-amps and a sixth the relays that switch the scope's ranges. The board is not designed yet, so this is an estimate from its parts list.</p>
         </div>
       </div>
     </section>
@@ -185,7 +211,7 @@
           <ul>
             <li>A loadable program, from one source for both machines, like The Maximite Orchestra</li>
             <li>Works by touch screen, mouse or keyboard</li>
-            <li>Scope, logic analyser and generator views, and a combined mixed-signal view</li>
+            <li>Scope, logic analyser, generator and meter views, and a combined mixed-signal view</li>
             <li>Captures saved to the SD card, and waveforms loaded from it</li>
             <li>Runs without the signal board, with what the bare pins allow</li>
           </ul>
@@ -219,7 +245,7 @@
           <p>Before any of this is built, it helps to know what people want. Answers to any of these are welcome on the forum thread that links here:</p>
           <ol>
             <li>Would you use the Workbench? On a Pico Computer&nbsp;3, a Colour Maximite&nbsp;2, or both?</li>
-            <li>Which instrument matters most to you: the logic analyser, the oscilloscope or the signal generator?</li>
+            <li>Which instrument matters most to you: the logic analyser, the oscilloscope, the signal generator or the meter?</li>
             <li>Would you build or buy the signal board? As a bare PCB, a kit or assembled?</li>
             <li>Which protocol decoders would you use most, and which are missing from the list?</li>
             <li>What would you measure with it?</li>
