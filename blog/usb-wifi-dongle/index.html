@@ -39,7 +39,7 @@
         <p class="eyebrow">// cd /blog/usb-wifi-dongle</p>
         <h1>A USB Wi-Fi dongle for the PicoMite and the Colour Maximite&nbsp;2</h1>
         <p class="lede">A Raspberry Pi Pico&nbsp;W, given new firmware, plugs into a board&#x27;s USB host port and gives it Wi-Fi, secure connections and all, with the hard work done on the dongle. A TP-Link UB500 beside it adds a second radio for Bluetooth, so an internet radio station can play through a Bluetooth speaker.</p>
-        <p class="post-meta"><time datetime="2026-12-19">19 December 2026</time><span>CMM2 8.00.00RC5</span><span>PicoMite V8.00.00RC8</span></p>
+        <p class="post-meta"><time datetime="2026-12-19">19 December 2026</time><span>CMM2 8.00.00RC5</span><span>PicoMite V8.00.00RC7</span></p>
       </div>
     </section>
 
@@ -48,12 +48,12 @@
         <div class="article">
           <p>Most of the boards MMBasic runs on have no radio. The original Pico Computer and the Pico Computer&nbsp;2, the Olimex RP2350pc, a PicoMite built from a plain Pico&nbsp;2 with an LCD panel, a Colour Maximite&nbsp;2 without the plug-on Wi-Fi module (a G1, a G2, or a G3 made before V1.2, which has no radio on its board): none of them could join a network. If you wanted Wi-Fi, you needed a different board.</p>
           <p>The USB Wi-Fi dongle changes that. It's a Raspberry Pi Pico&nbsp;W or Pico&nbsp;2&nbsp;W running firmware written for the job, plugged into the same USB host port as the keyboard. Copy one file to the Pico, plug it in, and the board has the WebMite's networking: the <code>WEB</code> commands with HTTPS, the web server, MQTT, network time, Telnet and TFTP, and, on the builds that have them, <code>GIT</code> and the network that loadable programs such as curl and the internet radio use. A program can't tell whether it's talking to a radio chip on the board or to one at the end of a USB cable.</p>
-          <p>The dongle is supported by the Colour Maximite&nbsp;2 firmware from 8.00.00RC5, released on 18 December 2026, and will be in the PicoMite firmware from V8.00.00RC8. Both firmwares also take a USB Bluetooth dongle, the TP-Link UB500, which puts Bluetooth on a radio of its own.</p>
+          <p>The dongle is supported by the Colour Maximite&nbsp;2 firmware from 8.00.00RC5, released on 18 December 2026, and will be in the PicoMite firmware from V8.00.00RC7. Both firmwares also take a USB Bluetooth dongle, the TP-Link UB500, which puts Bluetooth on a radio of its own.</p>
           <h2 style="margin-top:1.4em">In short</h2>
           <ul class="findings">
             <li><b>A Pico W becomes a Wi-Fi dongle.</b> Copy one file to a Pico&nbsp;W or Pico&nbsp;2&nbsp;W, plug it into the USB host port and set <code>OPTION WIFI</code>. Programs work as they do with a radio on the board.</li>
             <li><b>The dongle does the hard work.</b> TCP/IP, DNS, DHCP and TLS run on the dongle. The board sends it socket messages, and saves 49&nbsp;KB of packet buffers and more than 130&nbsp;KB of flash.</li>
-            <li><b>PicoMite and Colour Maximite&nbsp;2.</b> In the CMM2 firmware from 8.00.00RC5, on every version without a radio of its own, and in three PicoMite firmwares from V8.00.00RC8.</li>
+            <li><b>PicoMite and Colour Maximite&nbsp;2.</b> In the CMM2 firmware from 8.00.00RC5, on every version without a radio of its own, and in three PicoMite firmwares from V8.00.00RC7.</li>
             <li><b>A second radio for Bluetooth.</b> A TP-Link UB500 (Realtek RTL8761B) takes all of the Bluetooth, so an internet radio station plays through a Bluetooth speaker. One radio chip can't do both.</li>
           </ul>
 
@@ -194,7 +194,7 @@
       <div class="wrap">
         <div class="article">
           <h2>The PicoMite builds that support it</h2>
-          <p>From V8.00.00RC8, three PicoMite firmwares use the dongle:</p>
+          <p>From V8.00.00RC7, three PicoMite firmwares use the dongle:</p>
           <div class="table-wrap">
           <table class="data wrap-first">
           <thead>
@@ -298,7 +298,7 @@
       <div class="wrap">
         <div class="article">
           <h2>Where to get it</h2>
-          <p>The Colour Maximite&nbsp;2 firmware <a href="https://github.com/UKTailwind/CMM2V1.5/releases/tag/v8.00.00RC5">8.00.00RC5</a> is on GitHub now. With it are both of the dongle's <code>.uf2</code> files, the licences of what's built into them, and Realtek's two files for the UB500. The PicoMite's <a href="https://github.com/UKTailwind/PicoMite/releases">V8.00.00RC8</a> will carry the same files.</p>
+          <p>The Colour Maximite&nbsp;2 firmware <a href="https://github.com/UKTailwind/CMM2V1.5/releases/tag/v8.00.00RC5">8.00.00RC5</a> is on GitHub now. With it are both of the dongle's <code>.uf2</code> files, the licences of what's built into them, and Realtek's two files for the UB500. The PicoMite's <a href="https://github.com/UKTailwind/PicoMite/releases">V8.00.00RC7</a> will carry the same files.</p>
           <p>The dongle's source is in the PicoMite repository, in <a href="https://github.com/UKTailwind/PicoMite/tree/main/usbwifi"><code>usbwifi</code></a>: the firmware (<code>usbwifi/dongle</code>), the protocol (<code>usbwifi_protocol.h</code>) and the design notes (<code>README.md</code>), which describe every message. The dongle's own code is under MMBasic's licence. It's built with the Raspberry Pi Pico SDK, TinyUSB, lwIP, Mbed TLS and the CYW43 driver, for either board:</p>
           <figure class="listing">
           <figcaption><span class="file">Building the dongle&#x27;s firmware, in the PicoMite repository</span></figcaption>
