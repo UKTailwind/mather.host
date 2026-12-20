@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Maximite Workbench — mather.host</title>
+  <meta name="description" content="A provisional specification for the Maximite Workbench: an oscilloscope, a logic analyser and a signal generator in one program for the Pico Computer 3 and the Colour Maximite 2, with an optional signal board that plugs into either. Targets, not measurements.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1f7a5c">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/article.css">
+  <meta property="og:title" content="The Maximite Workbench: a provisional specification">
+  <meta property="og:description" content="An oscilloscope, a logic analyser and a signal generator in one program for the Pico Computer 3 and the Colour Maximite 2, with an optional signal board. Comments welcome before anything is built.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://mather.host/workbench/">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="mather.host home"><span class="prompt">&gt;</span><span>mather<span class="tld">.host</span></span><span class="cursor" aria-hidden="true"></span></a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/picomite/">PicoMite</a>
+        <a href="/pico-computer-3/">Pico Computer 3</a>
+        <a href="/cmm2/">CMM2</a>
+        <a href="/pcb/">PCB Designs</a>
+        <a href="/ai/">AI</a>
+        <a href="/projects/">Projects</a>
+        <a href="/blog/">Blog</a>
+        <a class="ext" href="https://github.com/UKTailwind">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero compact">
+      <div class="wrap">
+        <p class="eyebrow">// cd /workbench</p>
+        <h1>The Maximite Workbench</h1>
+        <p class="lede">An oscilloscope, a logic analyser and a signal generator in one program, for the Pico Computer&nbsp;3 and the Colour Maximite&nbsp;2, with an optional signal board that plugs into either. This is a provisional specification, put up to find out what people want before anything is built.</p>
+        <p class="post-meta"><time datetime="2026-12-20">20 December 2026</time><span>Provisional specification</span><span>Working title</span></p>
+        <div class="stats">
+          <div class="stat"><b>189&nbsp;MS/s</b><span>Pico Computer&nbsp;3 logic analyser, 8 channels</span></div>
+          <div class="stat"><b>16&nbsp;MS/s</b><span>Colour Maximite&nbsp;2 scope, one channel</span></div>
+          <div class="stat"><b>25&nbsp;MS/s</b><span>signal generator, 8-bit DAC</span></div>
+          <div class="stat"><b>1 board</b><span>fits either computer</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="summary">
+      <div class="wrap">
+        <div class="article">
+          <div class="note"><strong>A design study, not a product.</strong> Nothing has been built yet. Every figure on this page is a target worked out from the chips' datasheets and the firmware, and will change as the first measurements come in. "Workbench" is a working title.</div>
+          <h2>In short</h2>
+          <ul class="findings">
+            <li><b>Logic analyser: the Pico Computer&nbsp;3.</b> The RP2350's PIO samples its pins on every clock: 8 channels at up to 189&nbsp;MS/s with a pre-trigger, about ten times the Colour Maximite&nbsp;2.</li>
+            <li><b>Oscilloscope: the Colour Maximite&nbsp;2.</b> The STM32H743's three fast ADCs work together: up to 16&nbsp;MS/s on one channel, or about 8&nbsp;MS/s each on two, at 8&nbsp;bits.</li>
+            <li><b>Signal generator: the signal board.</b> An 8-bit latched R-2R DAC with its own output amplifier, at about 25&nbsp;MS/s: sines up to a few megahertz on either computer.</li>
+            <li><b>One program, one board.</b> The same program runs on both computers by touch screen, mouse or keyboard, and the same optional board plugs into either.</li>
+          </ul>
+
+          <h3>On this page</h3>
+          <ol class="toc">
+            <li><a href="#analyser">Logic analyser</a></li>
+            <li><a href="#scope">Oscilloscope</a></li>
+            <li><a href="#generator">Signal generator</a></li>
+            <li><a href="#board">The signal board</a></li>
+            <li><a href="#software">Software</a></li>
+            <li><a href="#needs">What you will need</a></li>
+            <li><a href="#tell">Tell me what you think</a></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="screen">
+      <div class="wrap">
+        <div class="article">
+          <figure class="photo">
+            <img src="/workbench/screen.svg" alt="Drawing of the planned screen: two oscilloscope traces at the top, four logic analyser channels with an I2C and a UART decode below, and the signal generator's settings at the foot" width="640" height="400" loading="lazy">
+            <figcaption>A drawing of the planned screen, not a screenshot: no software exists yet.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="analyser">
+      <div class="wrap">
+        <div class="article">
+          <h2>Logic analyser: the Pico Computer&nbsp;3's PIO makes it ten times faster</h2>
+          <p>The Pico Computer&nbsp;3 captures far faster. The Colour Maximite&nbsp;2 makes up for it in depth: tens of millions of samples in its SDRAM.</p>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col"></th><th scope="col">Pico Computer&nbsp;3</th><th scope="col">Colour Maximite&nbsp;2</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Channels</th><td>8; 16 on bare pins when the scope and generator are not in use</td><td>8; 7 on a G1 or G2 with the plug-in WiFi module</td></tr>
+                <tr><th scope="row">Sample rate with pre-trigger</th><td>Up to 157&nbsp;MS/s at 315&nbsp;MHz, 189&nbsp;MS/s at 378&nbsp;MHz</td><td>About 20&nbsp;MS/s</td></tr>
+                <tr><th scope="row">Sample rate, single shot</th><td>Up to 315 to 378&nbsp;MS/s</td><td>About 20&nbsp;MS/s</td></tr>
+                <tr><th scope="row">Depth at full rate</th><td>About 44,000 samples; about 120,000 with planned firmware support</td><td>Up to 32 million samples on a G2 or G3, 8 million on a G1</td></tr>
+                <tr><th scope="row">Long captures</th><td>Up to 5 million samples into PSRAM, at up to 30&nbsp;MS/s</td><td>As above</td></tr>
+                <tr><th scope="row">Trigger</th><td>Edge, level pattern or both, in hardware (PIO), exact to the sample</td><td>Edge, level pattern or both, found in the captured data</td></tr>
+                <tr><th scope="row">Pre-trigger</th><td colspan="2">Adjustable position in the capture</td></tr>
+                <tr><th scope="row">Protocol decoders</th><td colspan="2">UART, I2C, SPI, 1-Wire, WS2812, IR (NEC, RC5), CAN, I2S</td></tr>
+                <tr><th scope="row">Inputs</th><td colspan="2">3.3&nbsp;V and 5&nbsp;V logic, protected, through the signal board; 3.3&nbsp;V logic on bare pins</td></tr>
+                <tr><th scope="row">Export</th><td colspan="2">VCD for PulseView, CSV, screenshots</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="scope">
+      <div class="wrap">
+        <div class="article">
+          <h2>Oscilloscope: the Colour Maximite&nbsp;2's three ADCs make it the faster scope</h2>
+          <p>The STM32H743 has three fast 16-bit converters that can work together, while the RP2350 shares one converter between its inputs. The Pico Computer&nbsp;3 is a scope for audio and slower electronics; the Colour Maximite&nbsp;2 reaches into the megahertz.</p>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col"></th><th scope="col">Pico Computer&nbsp;3</th><th scope="col">Colour Maximite&nbsp;2</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Channels</th><td>2</td><td>2</td></tr>
+                <tr><th scope="row">Sample rate, one channel</th><td>About 2&nbsp;MS/s</td><td>Up to about 16&nbsp;MS/s at 8&nbsp;bits, two converters interleaved</td></tr>
+                <tr><th scope="row">Sample rate, two channels</th><td>About 1&nbsp;MS/s each</td><td>About 7 to 8&nbsp;MS/s each at 8&nbsp;bits, sampled at the same instant</td></tr>
+                <tr><th scope="row">Resolution</th><td>8 or 12&nbsp;bits; about 9 effective bits at the chip's rated speed, accuracy at the higher rates to be measured</td><td>8 to 16&nbsp;bits; 12&nbsp;bits to about 2&nbsp;MS/s, 16&nbsp;bits to 1&nbsp;MS/s</td></tr>
+                <tr><th scope="row">Analog bandwidth with the signal board</th><td>About 400&nbsp;kHz</td><td>About 3&nbsp;MHz</td></tr>
+                <tr><th scope="row">Input with the signal board</th><td colspan="2">BNC, 1&nbsp;MΩ in parallel with about 20&nbsp;pF, for standard x1 and x10 probes. AC or DC coupling. Ranges from about 20&nbsp;mV to 5&nbsp;V a division.</td></tr>
+                <tr><th scope="row">Input on bare pins</th><td colspan="2">0 to 3.3&nbsp;V straight into the ADC</td></tr>
+                <tr><th scope="row">Trigger</th><td colspan="2">Rising or falling edge at a set level; auto, normal and single; adjustable pre-trigger</td></tr>
+                <tr><th scope="row">Functions</th><td colspan="2">Cursors, FFT, and measurements of frequency, period, duty cycle, peak-to-peak, RMS, mean and rise time. A mixed-signal view shows the scope and the logic analyser on one time base.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="generator">
+      <div class="wrap">
+        <div class="article">
+          <h2>Signal generator: an 8-bit DAC on the signal board</h2>
+          <p>The signal board carries an 8-bit latched R-2R DAC and an output amplifier. It matters most on the Colour Maximite&nbsp;2, whose own DACs reach the audio socket only through a 15&nbsp;kHz filter.</p>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col"></th><th scope="col">Pico Computer&nbsp;3</th><th scope="col">Colour Maximite&nbsp;2</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">DAC update rate with the signal board</th><td>About 25&nbsp;MS/s</td><td>About 10 to 20&nbsp;MS/s</td></tr>
+                <tr><th scope="row">Waveforms</th><td colspan="2">Sine, square, triangle, ramp, noise, arbitrary (drawn or loaded from a file), frequency sweeps</td></tr>
+                <tr><th scope="row">Sine frequency</th><td colspan="2">Up to about 2 to 4&nbsp;MHz</td></tr>
+                <tr><th scope="row">Output with the signal board</th><td colspan="2">50&nbsp;Ω. 0 to 5&nbsp;V DC-coupled with an offset control, or about ±2.4&nbsp;V AC-coupled; half those into a 50&nbsp;Ω load.</td></tr>
+                <tr><th scope="row">Without the signal board</th><td>Sines to about 150&nbsp;kHz from PWM, and audio-band signals from the built-in audio DAC</td><td>The built-in 12-bit DACs on the audio socket, DC to about 15&nbsp;kHz</td></tr>
+                <tr><th scope="row">Clock and pulse outputs on bare pins</th><td>Square waves to tens of MHz</td><td>Pulses with edges placed to 2.1&nbsp;ns by the high-resolution timer</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="board">
+      <div class="wrap">
+        <div class="article">
+          <h2>The signal board: one optional board for both computers</h2>
+          <p>Everything but the protected inputs and the DAC works on bare pins too. The board has a connector for each computer and takes its power from the host's 5&nbsp;V.</p>
+          <ul>
+            <li>Plugs into the Pico Computer&nbsp;3's 30-way edge connector, or the Colour Maximite&nbsp;2's 40-way rear connector</li>
+            <li>8 protected, buffered logic analyser inputs on a standard 2&nbsp;x&nbsp;10 header</li>
+            <li>2 scope channels on BNC sockets, with switched ranges, AC/DC coupling and anti-alias filters</li>
+            <li>An 8-bit latched R-2R DAC with its own clean reference, a reconstruction filter and a 50&nbsp;Ω output amplifier</li>
+            <li>A precision reference for calibrating the scope</li>
+            <li>Ranges, filters and offsets set by the program over I2C, with the calibration kept on the board</li>
+          </ul>
+          <p>The DAC uses a ladder of 0.1% resistors and a fast rail-to-rail op-amp rather than a dedicated DAC chip at around $14: about $2 in parts. For an 8-bit generator up to a few megahertz the ladder does the same job. The board design has not started, so its full cost is not yet known.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="software">
+      <div class="wrap">
+        <div class="article">
+          <h2>Software: one program on both computers</h2>
+          <ul>
+            <li>A loadable program, from one source for both machines, like The Maximite Orchestra</li>
+            <li>Works by touch screen, mouse or keyboard</li>
+            <li>Scope, logic analyser and generator views, and a combined mixed-signal view</li>
+            <li>Captures saved to the SD card, and waveforms loaded from it</li>
+            <li>Runs without the signal board, with what the bare pins allow</li>
+          </ul>
+          <p>Volhout's la_24_2.bas for the PicoMite showed the way: a trigger compiled into PIO code, and a clear screen layout. The plan builds on those ideas, with the capture and the decoders written in C to reach the speeds above.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="needs">
+      <div class="wrap">
+        <div class="article">
+          <h2>What you will need</h2>
+          <div class="table-wrap">
+            <table class="data wrap-first">
+              <thead><tr><th scope="col"></th><th scope="col">Pico Computer&nbsp;3</th><th scope="col">Colour Maximite&nbsp;2</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Computer</th><td>Pico Computer&nbsp;3: RP2350B with PSRAM and HDMI</td><td>G2 or G3; a G1 with less capture memory</td></tr>
+                <tr><th scope="row">Firmware</th><td colspan="2">A future V8 release with the services the program needs</td></tr>
+                <tr><th scope="row">Signal board</th><td colspan="2">Optional; the same board for both</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tell">
+      <div class="wrap">
+        <div class="article">
+          <h2>Tell me what you think</h2>
+          <p>Before any of this is built, it helps to know what people want. Answers to any of these are welcome on the forum thread that links here:</p>
+          <ol>
+            <li>Would you use the Workbench? On a Pico Computer&nbsp;3, a Colour Maximite&nbsp;2, or both?</li>
+            <li>Which instrument matters most to you: the logic analyser, the oscilloscope or the signal generator?</li>
+            <li>Would you build or buy the signal board? As a bare PCB, a kit or assembled?</li>
+            <li>Which protocol decoders would you use most, and which are missing from the list?</li>
+            <li>What would you measure with it?</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© 2026 Peter Mather · mather.host</span>
+      <nav aria-label="Footer">
+        <a href="https://github.com/UKTailwind">GitHub</a>
+        <a href="https://github.com/UKTailwind/mather.host">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js" defer></script>
+</body>
+</html>

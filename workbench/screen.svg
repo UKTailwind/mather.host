@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400">
+  <title>Drawing of the planned Workbench screen</title>
+  <rect width="640" height="400" fill="#10231c"/>
+  <g stroke="#2a4a3d" stroke-width="1">
+    <path d="M40 30H600M40 70H600M40 110H600M40 150H600M40 190H600"/>
+    <path d="M40 30V190M110 30V190M180 30V190M250 30V190M320 30V190M390 30V190M460 30V190M530 30V190M600 30V190"/>
+  </g>
+  <path d="M40 110 C 75 40, 110 40, 145 110 S 215 180, 250 110 S 320 40, 355 110 S 425 180, 460 110 S 530 40, 565 110 L600 75" fill="none" stroke="#b8f0c8" stroke-width="3"/>
+  <path d="M40 160 H110 V135 H180 V160 H250 V135 H320 V160 H390 V135 H460 V160 H530 V135 H600" fill="none" stroke="#e0a05c" stroke-width="2"/>
+  <path d="M320 30V190" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <g font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="14">
+    <text x="46" y="48" fill="#b8f0c8" font-weight="bold">CH1 1.00 V/div</text>
+    <text x="46" y="182" fill="#e0a05c" font-weight="bold">CH2 2.00 V/div</text>
+    <text x="480" y="48" fill="#ffffff">200 µs/div</text>
+    <text x="326" y="204" fill="#ffffff" font-size="12">T</text>
+  </g>
+  <g font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" fill="#9fb8ad">
+    <text x="4" y="232">SCL</text><text x="4" y="262">SDA</text><text x="4" y="292">TX</text><text x="4" y="322">D3</text>
+  </g>
+  <g fill="none" stroke="#dfe7e3" stroke-width="2">
+    <path d="M40 222 H90 V238 H105 V222 H120 V238 H135 V222 H150 V238 H165 V222 H180 V238 H195 V222 H210 V238 H225 V222 H240 V238 H255 V222 H270 V238 H285 V222 H600"/>
+    <path d="M40 252 H85 V268 H128 V252 H158 V268 H203 V252 H248 V268 H278 V252 H600"/>
+    <path d="M40 282 H330 V298 H352 V282 H396 V298 H440 V282 H462 V298 H506 V282 H600"/>
+    <path d="M40 312 H150 V328 H230 V312 H380 V328 H600"/>
+  </g>
+  <g font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" fill="#ffffff">
+    <rect x="100" y="241" width="98" height="20" fill="#1f7a5c"/><text x="107" y="255">Addr 0x68 W</text>
+    <rect x="206" y="241" width="62" height="20" fill="#1f7a5c"/><text x="215" y="255">0x0E</text>
+    <rect x="352" y="271" width="98" height="20" fill="#1f7a5c"/><text x="363" y="285">UART "A"</text>
+  </g>
+  <rect x="40" y="348" width="560" height="40" fill="#1a3a2e"/>
+  <text x="54" y="373" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="14" fill="#ffffff"><tspan font-weight="bold">GEN</tspan>   Sine   1.000 kHz   2.00 Vpp   offset 2.50 V   output on</text>
+</svg>
